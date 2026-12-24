@@ -11,156 +11,197 @@
 <p align="center">
   <a href="https://github.com/ycl-2004/FoldPeek/releases/latest"><img src="https://img.shields.io/github/v/release/ycl-2004/FoldPeek?label=release&amp;color=111111" alt="最新版本"></a>
   <a href="https://github.com/ycl-2004/FoldPeek/releases"><img src="https://img.shields.io/github/downloads/ycl-2004/FoldPeek/total?label=downloads&amp;color=111111" alt="累計下載"></a>
-  <img src="https://img.shields.io/badge/macOS-13.0%2B-111111?logo=apple&amp;logoColor=white" alt="macOS 13.0 或更高版本">
+  <img src="https://img.shields.io/badge/macOS-13.0%2B-111111?logo=apple&amp;logoColor=white" alt="macOS 13.0 或以上版本">
   <img src="https://img.shields.io/badge/Mac-Universal%202-111111?logo=apple&amp;logoColor=white" alt="支援 Apple Silicon 與 Intel 的通用 App">
-  <img src="https://img.shields.io/badge/Swift-SwiftUI%20%C2%B7%20AppKit-F05138?logo=swift&amp;logoColor=white" alt="使用 SwiftUI 與 AppKit 建構">
+  <img src="https://img.shields.io/badge/Swift-SwiftUI%20%C2%B7%20AppKit-F05138?logo=swift&amp;logoColor=white" alt="以 SwiftUI 與 AppKit 開發">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-111111" alt="MIT 授權條款"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/ycl-2004/FoldPeek/releases/latest/download/FoldPeek.zip"><strong>⬇ 下載 macOS 版</strong></a>
   ·
-  <a href="https://github.com/ycl-2004/FoldPeek/releases">版本發佈</a>
+  <a href="https://github.com/ycl-2004/FoldPeek/releases">所有版本</a>
   ·
   <a href="#功能">功能</a>
   ·
-  <a href="#隱私與安全性">隱私與安全性</a>
+  <a href="#隱私權與安全性">隱私權與安全性</a>
   ·
-  <a href="#從原始碼建構">從原始碼建構</a>
+  <a href="#從原始碼建置">從原始碼建置</a>
   ·
   <a href="#授權">授權</a>
   ·
   <a href="README.md">English</a>
 </p>
 
-在 Finder 選擇資料夾並按下 **Space**。FoldPeek 會把普通的資料夾預覽替換成受限制、可展開的索引，以及可查看文字、程式碼、Markdown、PDF、Word 文件、圖片和檔案中繼資料的檢視器。它始終留在快速查看裡，不需要另外開啟檔案管理器視窗。
+在 Finder 選取一個資料夾，按下**空白鍵**。FoldPeek 會把原本單調的資料夾預覽，換成有上限、可展開的索引，旁邊的檢視器則能顯示文字、程式碼、Markdown、表格、PDF、Word 文件、圖片、聲音與影片。你可以排序和篩選索引、走進子資料夾再回來，也能把檔案拷貝或拖曳出去。這一切都在「快速查看」裡完成，不需要另外開著一個檔案管理視窗。
 
-FoldPeek 的範圍刻意保持窄小。它以唯讀方式預覽資料夾，不發出網路請求、不啟動外部工具，也不儲存資料夾內容。宿主 App 的用途只有說明如何啟用快速查看擴充功能。
+FoldPeek 不會更動它所顯示的資料夾。它不發出網路要求、不執行外部工具，也沒有任何刪除、重新命名或移動檔案的指令。主 App 唯一的用途，是說明如何啟用「快速查看」延伸功能。
 
-> **目前分發狀態：** 公開的 Universal 2 建構是 ad-hoc 簽名，尚未經 Apple 公證。因此 macOS 第一次啟動時需要明確信任。發佈版支援 Apple Silicon 與 Intel Mac；完整原始碼可供檢視與本機建構。
+> **發布狀態：** 公開的 Universal 2 版本採 ad-hoc 簽署，未經 Apple 公證，因此第一次打開時 macOS 會要求你明確表示信任。它支援 Apple Silicon 與 Intel Mac；完整原始碼可供檢視，也可以自行建置。
 
 ## 快速開始
 
 1. **[下載 `FoldPeek.zip`](https://github.com/ycl-2004/FoldPeek/releases/latest/download/FoldPeek.zip)** 並解壓縮。
 2. 將 `FoldPeek.app` 移到 `/Applications`。
-3. 清除隔離標記——公開建構是 ad-hoc 簽名，尚未經公證：
+3. 清除隔離標記——公開版本是 ad-hoc 簽署，未經公證：
 
    ```bash
    xattr -dr com.apple.quarantine /Applications/FoldPeek.app
    ```
 
-4. 開啟**系統設定 → 一般 → 登入項目與擴充功能 → 快速查看**，啟用 **FoldPeek**。
-5. 在 Finder 選擇資料夾並按下 **Space**。
+4. 在系統設定中找到**快速查看**延伸功能的列表，啟用 **FoldPeek**。FoldPeek App 裡有一個按鈕可以帶你前往系統設定。
+
+   | macOS | 列表位置 |
+   | --- | --- |
+   | 15 以上 | **系統設定 → 一般 → 登入項目與延伸功能 → 快速查看** |
+   | 13 與 14 | **系統設定 → 隱私權與安全性 → 延伸功能 → 快速查看** |
+
+5. 在同一個列表裡，關閉其他會預覽資料夾的延伸功能。同時啟用多個時，由 macOS 決定資料夾交給哪一個顯示。
+6. 在 Finder 選取一個資料夾，按下**空白鍵**。
 
 ### 系統需求
 
-- macOS 13.0 或更高版本
+- macOS 13.0 或以上版本
 - Apple Silicon（`arm64`）或 Intel（`x86_64`）Mac
-- 執行時不需要帳號、套件相依性或網路連線
+- 執行時不需要帳號、相依套件或網路連線
 
-目前公開版本是 [`v1.0.0`](https://github.com/ycl-2004/FoldPeek/releases/tag/v1.0.0)，來自專案版本 `1.0 (build 1)`，並以 Xcode 26.6 完成驗證。
+## 為什麼用 FoldPeek
 
-## 為什麼是 FoldPeek
-
-- **留在 Finder 裡。** 不需開啟另一個視窗，也不會失去目前已選取的檔案，就能檢查資料夾內容。
-- **從設計上保持唯讀。** 擴充功能只取得使用者選擇的唯讀檔案權限，不包含重新命名、刪除、移動、剪貼簿或啟動檔案的路徑。
-- **只載入你要求的內容。** 第一層會立即顯示；子資料夾只有在展開後才讀取，搜尋也不會觸發目錄讀取。
-- **原始碼就按原始碼處理。** 程式碼使用有上限的單次語法掃描器；Markdown 使用程序內的惰性渲染器，不依賴 HTML 或文件引擎。
-- **不猜測文件讀取器。** Word、RTF 與 OpenDocument 檔案會明確指定要使用的 AppKit 讀取器，因此檔案無法自行進入 HTML 路徑。FoldPeek 無法讀取的格式會交給 Apple 自己的縮圖服務，在程序外繪製，而不是在這裡解析。
-- **讓不可信輸入保持有界。** 目錄列舉、樹狀結構大小、預覽位元組數、圖片尺寸、語法上色與 Markdown 版面配置，都在程式碼中有硬性上限。
+- **留在 Finder 裡。** 不必打開另一個視窗，也不會失去原本選取的檔案，就能查看資料夾內容。
+- **沒有破壞性操作。** 延伸功能只有「使用者選取的檔案」唯讀權限，程式中也沒有重新命名、刪除、移動或丟到垃圾桶的功能。拷貝檔案或把它拖出去時，原始檔案都留在原處。
+- **只載入你要的內容。** 第一層立即顯示；子資料夾在你打開時才讀取，篩選也絕不會觸發目錄讀取。
+- **原始碼就當原始碼處理。** 程式碼使用有上限的單趟語法掃描器；Markdown 使用行程內的惰性排版器，不經過 HTML 或文件引擎。
+- **不猜測文件讀取器。** Word、RTF 與 OpenDocument 檔案都明確指定要用哪一個 AppKit 讀取器，因此沒有檔案能把自己導向 HTML 路徑。FoldPeek 讀不了的格式，由 Apple 自己的縮圖服務在另一個行程中繪製，不在這裡解析。
+- **不可信的輸入都有上限。** 目錄列舉、樹狀結構大小、預覽位元組數、壓縮檔解開後的大小、圖片解碼所占的記憶體、語法上色與 Markdown 排版，在程式碼中都有硬性上限。
 
 ## 功能
 
+介面上的文字照原樣（簡體中文）引用，並附上說明。
+
 **資料夾索引**
 
-- 依類型分組資料夾自己的內容——資料夾、文件、試算表、投影片、圖片、影片、音訊、程式碼、文字、資料與封存檔；每組使用自己的標題線與色彩，名稱在組內自然排序。
-- 顯示目前存在的所有群組圖例列；圖例同時是跳轉目標，不必捲動就能前往某一群組。
-- 依類別替每一列的副檔名標籤上色，長清單可以先按類型掃描，不必逐一讀檔名。
-- 從列上的任何位置展開或收合資料夾。
-- 一次載入一層，所有面板共用項目預算與深度上限。
-- 顯示符號連結項目，但不會刻意追蹤它們。
-- 依名稱篩選已載入的節點，並顯示符合項目的路徑。
+- 依類型將資料夾自己的內容分組——資料夾、符號連結、文件、試算表、簡報、圖片、影片、音訊、程式碼、文字、資料、封存檔，以及其他——每組都有自己顏色的標題線。按一下標題可以收合該組。
+- 列出目前有哪些群組與各組數量；這排圖例也是跳轉目標，不必捲動就能到達某一組。
+- 每一列都有以類別顏色標示的副檔名標籤，圖片列則顯示縮圖；空間足夠時，後面接著修改日期與大小。
+- 可以就地展開子資料夾，也可以進入它，讓它占滿索引。路徑列顯示你從所預覽的資料夾往下走到了哪裡；上一頁、下一頁與上一層都沿著它移動，不會離開該資料夾。
+- 依名稱篩選所有已讀取的項目，不限層級，並顯示符合項目所在的路徑。
+- 資料夾裡有 readme 時先顯示它，否則顯示第一個 FoldPeek 能呈現的檔案。
+- 符號連結會列為項目，但絕不跟隨。
+
+其餘設定都在篩選欄旁的選項按鈕（**显示选项**）裡：
+
+| 設定 | 選項 |
+| --- | --- |
+| 排序方式 | 名稱（**按名称**）、修改日期（**按修改日期**）、大小（**按大小**）或類型（**按种类**）；遞增或遞減 |
+| 資料夾排在前面（**文件夹排在前面**） | 開或關，作用於展開的資料夾內 |
+| 隱藏檔案（**显示隐藏文件**） | 關或開 |
+| 文字大小（**文字大小**） | 75 % 到 200 % |
+| 列高（**行高**） | 緊湊、標準或寬鬆 |
+| 整棵樹 | 展開所有資料夾（**展开全部文件夹**）、收合所有資料夾（**折叠全部文件夹**） |
 
 **檔案檢視器**
 
-- 顯示類型、大小、修改日期、符號連結狀態與路徑；標題徽章使用項目類別色彩。
-- 在不可編輯的 `NSTextView` 中預覽有上限的 UTF-8 文字。
-- 為常見原始碼格式加入行號、縮排輔助線、語法色彩與括號深度色彩。
-- 以安全的 Markdown 子集排版：標題、清單、表格、引文、強調、分隔線與圍欄程式碼。
-- 透過 PDFKit 捲動多頁 PDF，停用連結註解，點擊不會開啟瀏覽器。
-- 將 Word（`.doc`、`.docx`）、RTF 與 OpenDocument 文字重新排版到紙張介面，保留結構，但移除文件自己的字型與連結。
-- 透過 ImageIO 解碼支援的圖片，產生最長邊不超過 2,048 px 的縮圖。
-- 讀取 Pages、Keynote、Numbers 與部分 Office 檔案內已存在的首頁圖片；在程序內處理，不使用文件解析器。
-- 將 Excel 活頁簿的工作表讀成有格線的表格，每張工作表各有一個分頁，可在頁面圖片與資料之間切換——二十張工作表比任何單張圖片多顯示十九張表。
-- 其他格式回退到 Apple 的縮圖服務——包括 PowerPoint、舊版 Office，以及沒有內嵌圖片的 Keynote；這需要一個安全性說明中列出的命名 sandbox 例外。
-- 對不支援或非一般檔案回退到中繼資料顯示。
+- 顯示類型、大小、修改日期與路徑；標題徽章使用該項目的類別顏色。
+- **文字**：支援 UTF-8、UTF-16、UTF-32，以及 GB 18030、Big5 等常見的舊編碼；不是 UTF-8 時，會在檔案資訊旁標明編碼。超過上限的 `.log` 檔從結尾顯示，其他檔案從開頭顯示。
+- **程式碼**：有行號、縮排輔助線、語法顏色與括號深度顏色，涵蓋 35 種語言與設定檔格式。HTML 以原始碼顯示，絕不算繪成網頁。
+- **Markdown**：以安全的子集排版，包括 front matter、標題、清單與待辦清單、表格、引文、強調、刪除線、分隔線，以及圍欄或縮排程式碼。連結只顯示文字，圖片顯示帶有說明的占位標記，HTML 標籤維持原樣；三者都不會載入任何東西。
+- **CSV 與 TSV**：顯示成有格線的表格，可切換到原始文字。欄位照原樣顯示，不解讀數字、日期或公式。
+- **Excel 活頁簿**（`.xlsx`、`.xlsm`）：顯示成有格線的表格，每張工作表一個分頁；若檔案附有頁面圖片，可在圖片與資料之間切換。公式顯示檔案所儲存的結果，沒有結果時顯示公式本身，絕不重新計算。
+- **PDF**：透過 PDFKit 顯示所有頁面，連結已停用，點按不會打開瀏覽器。上鎖的 PDF 會直接拒絕，不詢問密碼。
+- **Word**（`.doc`、`.docx`）、RTF 與 OpenDocument：把文字重新排版到紙面上，保留結構，捨棄文件自己的字體、連結與圖片。
+- **圖片**：透過 ImageIO 解碼，最長邊不超過 2,048 px。動畫顯示第一格，並註明總格數。
+- **聲音與影片**：使用 Apple 的內嵌播放器。按下播放才會開始，選取其他檔案就會停止。
+- **二進位屬性列表**：寫成 XML 顯示。
+- **Pages、Keynote、Numbers 與部分 Office 檔案**：顯示檔案內原本就附帶的首頁圖片，在行程內讀取，不使用文件解析器。
+- **其他格式**——PowerPoint、舊版 Office、SVG、macOS 無法播放的影音——顯示 Apple 縮圖服務所畫的圖片；這需要一項指名的沙盒例外，列在[下方](#隱私權與安全性)。取不到圖片時，SVG 改以原始碼顯示，其他檔案則由面板說明原因。
+
+**操作**
+
+- 在一列上按右鍵，選單提供：**进入此文件夹**（進入此資料夾）、**打开**（打開）、**打开方式**（打開方式）、**在访达中显示**（在 Finder 中顯示）、**拷贝**（拷貝檔案）、**拷贝名称**（拷貝名稱）與 **拷贝路径**（拷貝路徑）。
+- 把一列拖出面板，會在放下的位置拷貝一份檔案。面板不接受拖入。
+- 按兩下與 **Return** 只會打開文件。指令檔、安裝程式、磁碟映像檔、封存檔、含巨集的 Office 檔案與未知類型都會被拒絕並說明原因，因為一時手滑不該啟動程式；右鍵選單的**打开**仍可打開它們。符號連結與 Finder 替身一律不打開。
+- 打開檔案與在 Finder 中顯示，都是向 macOS 提出要求，由 macOS 決定沙盒中的「快速查看」面板能不能這麼做；遭拒時索引下方會說明原因，檔案仍可拷貝或拖出。
 
 **紙張介面**
 
-- 固定的奶油色紙張、酒紅色識別色、牛仔藍結構、襯線正文與等寬技術細節。
-- 快速查看面板內的索引窗格與內容窗格都可以調整大小。
-- 刻意固定使用明亮色盤，不跟隨自動深色模式。
+- 固定的奶油色紙張、酒紅色識別色、丹寧藍結構線、襯線內文與等寬字體的技術細節。
+- 「快速查看」面板內的索引與內容窗格可以調整寬度。
+- 刻意固定使用淺色配色，不隨深色模式改變。
+
+### 滑鼠與鍵盤
+
+| 操作 | 效果 |
+| --- | --- |
+| 按一下資料夾列 | 展開或收合 |
+| 按兩下資料夾，或按 **Return** | 進入資料夾 |
+| 按兩下文件，或按 **Return** | 用預設的 App 打開 |
+| **⌘[** · **⌘]** · **⌘↑** | 上一頁 · 下一頁 · 上一層資料夾 |
+| **⌘F** | 移到篩選欄 |
+| 在篩選欄按 **Return** 或 **↓** | 移到列表 |
+| **Esc** | 清除篩選；在列表中且沒有篩選時，關閉面板 |
+| 在列表中按 **⌘C** | 拷貝選取的檔案 |
+
+**空白鍵**仍由「快速查看」處理，按下會關閉面板。
 
 ## 運作方式
 
 ```text
-Finder 選取
+Finder 選取項目
       │
       ▼
-快速查看擴充功能
+「快速查看」延伸功能
       │
       ├── 有上限的單層目錄列舉
-      ├── 延遲展開的索引 + 記憶體內篩選
-      └── 有上限的文字、Markdown、PDF、文件或圖片預覽 + 中繼資料
+      ├── 展開時才讀取的索引 + 記憶體內篩選
+      └── 所選檔案的有上限預覽 + 檔案資訊
 ```
 
-擴充功能只註冊 `public.folder` 和 `public.directory`。由於檔案與子資料夾的讀取發生在初始預覽請求之後，它會在預覽面板存活期間保留 security-scoped 存取；面板消失後就釋放該存取權。
+延伸功能只登記 `public.folder`、`public.directory` 與 `public.volume`，因此可以預覽資料夾與已掛載的卷宗。檔案與子資料夾是在最初的預覽要求之後才讀取，所以預覽面板存在期間它會保留 security-scoped 存取權，面板消失後就釋放。
 
-## 隱私與安全性
+## 隱私權與安全性
 
-FoldPeek 沒有帳號、分析、廣告、遙測、更新服務或執行時網路存取，也不會保存資料夾清單或預覽過的檔案內容。
+FoldPeek 沒有帳號、分析、廣告、遙測或更新服務，執行時也不存取網路。它不儲存資料夾列表、檔名、路徑或預覽過的內容。它只在面板之間記住七項顯示設定：排序依據、排序方向、資料夾排在前面、隱藏檔案、文字大小、列高，以及分隔線的位置，全都存放在延伸功能自己的沙盒容器裡。
 
-提交到儲存庫的 entitlements 刻意保持精簡：
+儲存庫中的 entitlements 刻意維持精簡：
 
-| 目標 | Entitlements |
-| --- | --- |
-| 宿主 App | `com.apple.security.app-sandbox` |
-| 快速查看擴充功能 | App Sandbox + `com.apple.security.files.user-selected.read-only` |
+| 目標 | Entitlement | 用途 |
+| --- | --- | --- |
+| 主 App | `com.apple.security.app-sandbox` | 在 App Sandbox 中執行 |
+| 「快速查看」延伸功能 | `com.apple.security.app-sandbox` | 在 App Sandbox 中執行 |
+| 「快速查看」延伸功能 | `com.apple.security.files.user-selected.read-only` | 讀取你所預覽的內容；不能寫入 |
+| 「快速查看」延伸功能 | `com.apple.security.temporary-exception.mach-lookup.global-name` | 只連到 `com.apple.quicklook.ThumbnailsAgent` 這一項服務，由它繪製 FoldPeek 讀不了的頁面 |
 
-目前的上限由原始碼強制執行：
+以下是你可能會碰到的上限，全都固定，並由原始碼強制執行：
 
-| 上限項目 | 限制 |
+| 項目 | 上限 |
 | --- | ---: |
-| 每個目錄的項目數 | 2,000 |
-| 每個預覽面板的總項目數 | 20,000 |
-| 展開深度 | 8 層 |
+| 每個資料夾列出的項目 | 2,000 |
+| 目前資料夾總共讀取的項目 | 20,000 |
+| 目前資料夾之下的展開深度 | 8 層 |
 | 每個檔案讀取的文字 | 256 KB |
-| 接受的圖片檔案大小 | 64 MB |
-| 解碼後圖片邊長 | 2,048 px |
-| 接受的 PDF 檔案大小 | 512 MB |
-| Word／RTF／OpenDocument 檔案大小 | 32 MB |
-| 文件排版字元數 | 400,000 |
-| 每張工作表的列數 | 400 |
-| 每列的欄數 | 32 |
-| 系統頁面渲染接受大小 | 512 MB |
-| 系統頁面渲染逾時 | 8 秒 |
-| 語法上色字元數 | 200,000 |
-| Markdown 排版字元數 | 200,000 |
+| 表格的列數、欄數與每格字元數 | 400 × 32 × 240 |
+| 每本活頁簿的工作表 | 64 |
+| 可接受的圖片檔 | 64 MB |
+| 解碼後的圖片邊長 | 2,048 px |
+| 可接受的 PDF 檔 | 512 MB |
+| 可接受的 Word／RTF／OpenDocument 檔 | 32 MB |
+| 文件排版的字元數 | 400,000 |
+| 可接受的二進位屬性列表 | 16 MB |
+| 語法上色或 Markdown 排版的字元數 | 200,000 |
+| 系統頁面繪製 | 512 MB、8 秒 |
 
-文字會保持惰性：停用富文字、圖形匯入、資料偵測器、可點擊連結與文字附件。圖片透過 ImageIO 在有上限的像素尺寸下解碼。PDF 頁面由 PDFKit 繪製，並關閉連結註解與資料偵測器。Word、RTF 與 OpenDocument 檔案由 AppKit 讀取，明確指定文件類型，不靠猜測，並在讀取後移除自己的連結。支援的 Office 容器只會被解析以取得有上限的內嵌預覽與活頁簿工作表；其他格式都交給 Apple 程序中的系統縮圖服務渲染，這裡不會解析。獨立封存檔瀏覽、HTML、SVG、子程序、外部 App 與背景輔助程式不在此版本範圍內。
+項目總數與深度的上限，每進入一個資料夾就重新計算。有內容沒列出或沒顯示時，索引與檢視器都會說明。[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#bounds) 有完整的上限列表與各自對應的常數；[`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) 說明信任邊界、實際具備的能力、驗證清單與剩餘風險。
 
-信任邊界、可用能力、驗證清單與剩餘風險，請見 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)。
+## 下載
 
-## 目前版本
+每個[發布版本](https://github.com/ycl-2004/FoldPeek/releases)都附有兩個檔案：
 
-FoldPeek `v1.0.0` 是第一個公開 macOS 版本。App 是 Universal 2 建構，宿主 App 與快速查看擴充功能都包含原生 `arm64` 與 `x86_64` 可執行檔。
-
-| 產物 | 用途 |
+| 檔案 | 用途 |
 | --- | --- |
-| `FoldPeek.zip` | 適用 macOS 13.0 或更高版本的 ad-hoc 簽名 Universal 2 App |
-| `FoldPeek.zip.sha256` | 用於驗證下載內容的 SHA-256 校驗檔 |
+| `FoldPeek.zip` | 適用於 macOS 13.0 或以上版本的 ad-hoc 簽署 Universal 2 App |
+| `FoldPeek.zip.sha256` | 用來驗證下載內容的 SHA-256 校驗碼 |
 
-請在同時包含兩個檔案的資料夾中驗證下載：
+在同時放有這兩個檔案的資料夾中驗證：
 
 ```bash
 shasum -a 256 -c FoldPeek.zip.sha256
@@ -169,48 +210,55 @@ shasum -a 256 -c FoldPeek.zip.sha256
 ## 常見問題
 
 <details>
-<summary>為什麼搜尋會忽略尚未開啟的資料夾內檔案？</summary>
+<summary>為什麼看到的還是另一種資料夾預覽？</summary>
 
-搜尋刻意只限於已載入的節點。按鍵不會遍歷目錄樹，因此篩選不會繞過深度與項目預算，也不會造成預期外的磁碟活動。
+可能是 FoldPeek 沒有啟用，也可能是另一個資料夾預覽延伸功能同時開著。請在「快速查看」延伸功能的列表中檢查這兩件事；列表位置見[快速開始](#快速開始)。
 
 </details>
 
 <details>
-<summary>為什麼方向鍵會切換 Finder 選取項目，而不是在索引中移動？</summary>
+<summary>為什麼篩選不到我還沒打開的資料夾裡的檔案？</summary>
 
-快速查看面板開啟時，方向鍵由 Finder 管理。請在 FoldPeek 中使用滑鼠選取並展開列。
+篩選刻意只涵蓋已讀取的項目。按鍵絕不會走訪整棵目錄樹，因此篩選不會繞過深度與項目上限，也不會造成意料之外的磁碟活動。**展开全部文件夹**（展開所有資料夾）會先在這些上限之內把整棵樹讀進來。
+
+</details>
+
+<details>
+<summary>為什麼方向鍵會切換 Finder 的選取項目，而不是在索引中移動？</summary>
+
+「快速查看」把方向鍵留給 Finder，用來切換 Finder 選取的項目。只有鍵盤焦點在索引的列表中時，方向鍵才會在索引裡移動。
 
 </details>
 
 <details>
 <summary>如何解除安裝 FoldPeek？</summary>
 
-在**系統設定 → 一般 → 登入項目與擴充功能 → 快速查看**中關閉 **FoldPeek**，再把 `FoldPeek.app` 移到垃圾桶。FoldPeek 不會安裝輔助程式、LaunchAgent、登入項目或共用偏好設定儲存庫。
+在「快速查看」延伸功能的列表中關閉 **FoldPeek**，再把 `FoldPeek.app` 移到垃圾桶。FoldPeek 不會安裝輔助程式、LaunchAgent 或登入項目。留下的只有 macOS 為 App 與延伸功能各建立的一個沙盒容器，後者存有顯示設定。若要一併移除，請將 `~/Library/Containers` 中的 `com.yichenlin.foldpeek` 與 `com.yichenlin.foldpeek.preview` 移到垃圾桶；Finder 可能會以 App 的名稱顯示它們。
 
 </details>
 
 <details>
-<summary>可以把建構好的版本傳給別人嗎？</summary>
+<summary>可以把建置好的版本傳給別人嗎？</summary>
 
-請分享公開的 [`v1.0.0` 版本](https://github.com/ycl-2004/FoldPeek/releases/tag/v1.0.0) 與 [`INSTALL.md`](INSTALL.md)。此建構是 ad-hoc 簽名且未經公證，收件者必須明確信任它，並在開啟前清除 macOS 隔離標記。
+請分享[最新版本](https://github.com/ycl-2004/FoldPeek/releases/latest)的 zip，並附上以簡體中文撰寫的 [`INSTALL.md`](INSTALL.md)。這個版本採 ad-hoc 簽署且未經公證，收件者必須明確信任它，並在打開前清除 macOS 的隔離標記。
 
 </details>
 
-## 從原始碼建構
+## 從原始碼建置
 
 <details>
-<summary>需求、建構驗證與簽名說明</summary>
+<summary>需求、建置驗證、測試與簽署說明</summary>
 
 需求：
 
-- macOS 13.0 或更高版本
-- Xcode 15 或更高版本
+- Xcode 16 或以上版本，因為專案的目標直接以資料夾為單位
+- 執行單元測試需要 macOS 14.0 或以上版本；App 本身可在 macOS 13.0 執行
 - 不使用 Swift Package Manager 相依套件
-- 共用專案未設定 Apple Developer Team
+- 共用的專案沒有設定 Apple Developer Team
 
-在 Xcode 開啟 `FoldPeek.xcodeproj`，選擇 `FoldPeek` scheme 和 **My Mac**，然後建構或執行。如果 Xcode 要求簽名設定，請選擇自己的 Team，或使用下方不簽名的驗證指令。
+打開 `FoldPeek.xcodeproj`，選擇 `FoldPeek` scheme 和 **My Mac**，然後建置或執行。如果 Xcode 要求簽署設定，請選擇自己的 Team，或使用下方不簽署的驗證指令。
 
-驗證不使用簽名身分的 Release 建構：
+在沒有簽署身分的情況下驗證 Release 建置：
 
 ```bash
 xcodebuild -project FoldPeek.xcodeproj \
@@ -224,39 +272,59 @@ xcodebuild -project FoldPeek.xcodeproj \
   build
 ```
 
-儲存庫目前沒有自動化測試目標。Release 建構與 Xcode 靜態分析是目前可用的自動化驗證路徑。
+執行單元測試，過程中不會啟動 App：
 
-手動封裝腳本會執行乾淨的 Universal 2 Release 建構，使用儲存庫 entitlements 重新簽名宿主 App 與擴充功能、驗證 bundle 簽名，並寫出 `dist/FoldPeek.zip` 與 `dist/FoldPeek.zip.sha256`。它不會安裝 App、修改 `/Applications`、註冊擴充功能、重啟 Finder 或下載工具。
+```bash
+xcodebuild test -project FoldPeek.xcodeproj \
+  -scheme FoldPeekTests \
+  -destination 'platform=macOS' \
+  -derivedDataPath /tmp/FoldPeekDerivedData \
+  SYMROOT=/tmp/FoldPeekBuild \
+  OBJROOT=/tmp/FoldPeekIntermediates \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+`scripts/package.sh` 是手動封裝指令檔。它會執行乾淨的 Universal 2 Release 建置，以儲存庫中的 entitlements 重新簽署主 App 與延伸功能，結果與本文件所述不完全相符就拒絕繼續，最後寫出 `dist/FoldPeek.zip` 與 `dist/FoldPeek.zip.sha256`。各項檢查列在 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#packaging)。
 
 </details>
 
 ## 專案結構
 
-- `FoldPeekApp/` — SwiftUI 入門宿主 App、App entitlements 與視覺資源。
-- `FoldPeekPreviewExtension/` — 快速查看控制器、索引 UI、原始碼／Markdown／活頁簿渲染與檢視器。
-- `Shared/` — 檔案中繼資料、有界目錄載入、檔案預覽載入、ZIP／XML 輔助工具與活頁簿讀取。
-- `FoldPeek.xcodeproj/` — 兩個目標的 Xcode 專案。
-- `docs/DEVELOPMENT.md` — 架構、不變量、上限與驗證指引。
-- `docs/SECURITY_AUDIT.md` — 目前的信任邊界、限制與剩餘風險。
-- `scripts/package.sh` — 直接分享用的手動 ad-hoc 封裝腳本。
-- `artwork/` — 用來產生提交版 App 圖示集的原始美術資源。
+- `FoldPeekApp/` — 以 SwiftUI 撰寫、只有一頁說明的主 App，以及它的 entitlements 與視覺素材。
+- `FoldPeekPreviewExtension/` — 「快速查看」控制器、索引、操作、設定，以及所有預覽畫面。
+- `Shared/` — 檔案格式、有上限的目錄與檔案讀取，以及 ZIP、XML、CSV、屬性列表與活頁簿讀取器。
+- `FoldPeekTests/` — 上面兩個資料夾的單元測試。
+- `FoldPeek.xcodeproj/` — 含三個目標的 Xcode 專案。
+- `docs/DEVELOPMENT.md` — 架構、不變條件、上限、驗證與封裝。
+- `docs/SECURITY_AUDIT.md` — 目前的信任邊界、能力與剩餘風險。
+- `scripts/package.sh` — 供直接分享用的手動 ad-hoc 封裝指令檔。
+- `artwork/` — 用來產生 App 圖示的原始美術素材。
 
-## 版本與發佈
+## 版本與發布
 
-`FoldPeek.xcodeproj/project.pbxproj` 中兩個目標的 `MARKETING_VERSION` 與 `CURRENT_PROJECT_VERSION` 是版本的唯一來源。目前原始碼版本是 `1.0 (build 1)`。
+`FoldPeek.xcodeproj/project.pbxproj` 中的 `MARKETING_VERSION` 與 `CURRENT_PROJECT_VERSION` 是所有目標版本號的唯一來源。原始碼的版本是 `2.0 (build 2)`；已安裝的版本可以在 FoldPeek App 中查看。
 
-公開版本使用 `v<version>` 標籤，並附上固定命名的 `FoldPeek.zip` 與 `FoldPeek.zip.sha256`。未來版本應一起更新兩個目標，並明確寫出簽名與公證狀態。
+公開版本使用三段式標籤（2.0 版是 `v2.0.0`），附上檔名固定的 `FoldPeek.zip` 與 `FoldPeek.zip.sha256`，並明確寫出簽署與公證狀態。
 
 ## 已知限制
 
-- ad-hoc 套件未經 Apple 公證，在其他 Mac 上需要手動信任。
-- 搜尋只涵蓋目前預覽面板已載入的節點。
-- 快速查看開啟時，方向鍵仍由 Finder 管理。
-- 紙張色盤刻意保持明亮，不跟隨深色模式。
-- 有內容預覽的格式包括有界文字、Markdown、PDF、文書處理文件、支援的點陣圖，以及支援的 XLSX／XLSM 活頁簿。
-- 目錄、樹狀結構、文字、圖片、文件、PDF、活頁簿、上色與 Markdown 限制都是固定值。
-- Xcode 專案目前沒有自動化測試目標或 CI 工作流程。
+- ad-hoc 版本未經 Apple 公證，在其他 Mac 上需要手動信任。
+- 篩選只涵蓋目前預覽面板中已讀取的項目。
+- 紙張配色刻意維持淺色，不隨深色模式改變。
+- 介面只有簡體中文，不隨 Mac 的語言設定改變；檔案類型、日期、大小等由 macOS 提供的文字也是簡體中文。
+- 活頁簿會顯示數值、日期與百分比；其他數字格式、圖表與儲存格樣式不會重現。
+- 動畫圖片只顯示第一格。
+- 封存檔只會列為檔案，不顯示其中的內容。
+- 所有上限都是固定值，無法在介面中更改。
+- 沒有 CI 工作流程；測試與封裝指令檔都需手動執行。
+
+## 未來方向
+
+以下兩項目前都還不存在：
+
+- **預覽封存檔的內容**，例如 ZIP 檔，不必先解壓縮。
+- **圖示或格狀檢視**，作為索引列表之外的另一種呈現方式。
 
 ## 授權
 
-FoldPeek 著作權所有 © 2026 YC，依 [MIT 授權條款](LICENSE)發佈。
+FoldPeek 著作權所有 © 2026 YC，依 [MIT 授權條款](LICENSE)發布。

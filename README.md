@@ -35,17 +35,20 @@
 
 Select a folder in Finder and press **Space**. FoldPeek replaces the
 plain folder preview with a bounded, expandable index and an inspector for text,
-code, Markdown, PDF, Word documents, images, and file metadata. It stays inside
-Quick Look—there is no separate file-manager window to keep open.
+code, Markdown, tables, PDF, Word documents, images, sound, and video. You can
+sort and filter the index, walk into sub-folders and back, and copy or drag
+files out. It all happens inside Quick Look—there is no separate file-manager
+window to keep open.
 
-FoldPeek is intentionally narrow. It previews folders read-only, performs no
-network requests, launches no external tools, and stores no folder contents.
-The host app exists only to explain how to enable the Quick Look extension.
+FoldPeek changes nothing in the folders it shows. It performs no network
+requests, runs no external tools, and has no command that deletes, renames, or
+moves a file. The host app exists only to explain how to enable the Quick Look
+extension.
 
-> **Current distribution status:** the public Universal 2 build is ad-hoc
-> signed and not Apple-notarized. macOS therefore requires explicit trust on
-> first launch. The release supports Apple Silicon and Intel Macs; the complete
-> source remains available for review and local builds.
+> **Distribution status:** the public Universal 2 build is ad-hoc signed and not
+> Apple-notarized. macOS therefore requires explicit trust on first launch. It
+> supports Apple Silicon and Intel Macs; the complete source remains available
+> for review and local builds.
 
 ## Quick start
 
@@ -58,8 +61,17 @@ The host app exists only to explain how to enable the Quick Look extension.
    xattr -dr com.apple.quarantine /Applications/FoldPeek.app
    ```
 
-4. Open **System Settings → General → Login Items & Extensions → Quick Look** and enable **FoldPeek**.
-5. Select a folder in Finder and press **Space**.
+4. In System Settings, open the list of **Quick Look** extensions and enable
+   **FoldPeek**. The FoldPeek app has a button that takes you to System Settings.
+
+   | macOS | Where the list is |
+   | --- | --- |
+   | 15 and later | **System Settings → General → Login Items & Extensions → Quick Look** |
+   | 13 and 14 | **System Settings → Privacy & Security → Extensions → Quick Look** |
+
+5. In the same list, turn off any other extension that previews folders. With
+   more than one enabled, macOS decides which of them draws a folder.
+6. Select a folder in Finder and press **Space**.
 
 ### System requirements
 
@@ -67,18 +79,15 @@ The host app exists only to explain how to enable the Quick Look extension.
 - Apple Silicon (`arm64`) or Intel (`x86_64`) Mac
 - No account, package dependency, or network connection required at runtime
 
-The current public release is
-[`v1.0.0`](https://github.com/ycl-2004/FoldPeek/releases/tag/v1.0.0), built
-from project version `1.0 (build 1)` and verified with Xcode 26.6.
-
 ## Why FoldPeek
 
 - **Stay in Finder.** Inspect a directory without opening another window or
   losing the file you already selected.
-- **Read only by construction.** The extension has user-selected read-only file
-  access and contains no rename, delete, move, clipboard, or file-launch path.
+- **Nothing destructive.** The extension has user-selected read-only file access
+  and contains no rename, delete, move, or trash path. Copying a file or
+  dragging it out leaves the original where it is.
 - **Load only what you ask for.** The first level appears immediately;
-  subfolders are read only when you expand them, and search never triggers a
+  sub-folders are read only when you open them, and filtering never triggers a
   directory read.
 - **Treat source as source.** Code uses a bounded, single-pass syntax scanner;
   Markdown uses an inert in-process renderer rather than HTML or a document
@@ -88,49 +97,96 @@ from project version `1.0 (build 1)` and verified with Xcode 26.6.
   Formats FoldPeek cannot read are drawn by Apple's own thumbnail service, out
   of process, rather than parsed here.
 - **Keep hostile inputs bounded.** Directory enumeration, tree size, preview
-  bytes, image dimensions, syntax coloring, and Markdown layout all have hard
-  limits in code.
+  bytes, inflated archives, decoded image memory, syntax coloring, and Markdown
+  layout all have hard limits in code.
 
 ## Features
 
+Labels are quoted as they appear in the interface, with a translation.
+
 **Folder index**
 
-- Groups the folder's own contents by kind — folders, documents, sheets,
-  slides, images, video, audio, code, text, data, archives — each under a
-  headed rule in its own colour, with names sorted naturally inside the group.
-- Prints a legend strip of every group present, which doubles as a jump target
-  for reaching a group without scrolling to it.
-- Colours each row's extension chip by category, so a long list can be scanned
-  by kind without reading a filename.
-- Expands and collapses a folder from anywhere on its row.
-- Loads one level at a time, with a shared per-panel item budget and depth cap.
-- Shows symbolic links as entries but does not intentionally traverse them.
-- Filters by name across the nodes already loaded and reveals matching paths.
+- Groups the folder's own contents by kind — folders, symbolic links,
+  documents, sheets, slides, images, video, audio, code, text, data, archives,
+  and everything else — each under a headed rule in its own colour. Clicking a
+  heading folds its group.
+- Prints a legend of the groups present, with their counts, which doubles as a
+  jump target for reaching a group without scrolling to it.
+- Marks each row with an extension chip in its category's colour, and image rows
+  with a thumbnail, followed by the modification date and size where there is
+  room for them.
+- Expands a sub-folder in place, or enters it so that it fills the index. A path
+  bar shows where you are, down from the folder you previewed; back, forward,
+  and up move along it and never leave that folder.
+- Filters by name across everything already read, at any depth, and reveals the
+  matching paths.
+- Opens on the folder's readme if it has one, and otherwise on the first file
+  FoldPeek can show.
+- Shows symbolic links as entries and never follows them.
+
+The options button (**显示选项**) beside the filter holds the rest:
+
+| Setting | Choices |
+| --- | --- |
+| Sort by | name (**按名称**), modification date (**按修改日期**), size (**按大小**), or kind (**按种类**); ascending or descending |
+| Folders first (**文件夹排在前面**) | on or off, within an expanded folder |
+| Hidden files (**显示隐藏文件**) | off or on |
+| Text size (**文字大小**) | 75 % to 200 % |
+| Row height (**行高**) | compact, regular, or relaxed |
+| Whole tree | expand all folders (**展开全部文件夹**), collapse all folders (**折叠全部文件夹**) |
 
 **File inspector**
 
-- Shows kind, size, modification date, symbolic-link state, and path, with the
-  header badge carrying the item's category colour.
-- Previews bounded UTF-8 text in a non-editable `NSTextView`.
-- Adds line numbers, indentation guides, syntax colors, and bracket-depth colors
-  for common source formats.
-- Lays out a safe Markdown subset: headings, lists, tables, quotes, emphasis,
-  rules, and fenced code.
-- Scrolls multi-page PDFs through PDFKit, with link annotations disarmed so a
-  click never opens a browser.
-- Re-types Word (`.doc`, `.docx`), RTF, and OpenDocument text onto the paper
-  surface, keeping structure and dropping the document's own fonts and links.
-- Decodes supported images through ImageIO into a thumbnail capped at 2,048 px.
-- Recovers the first-page picture Pages, Keynote, Numbers, and some Office
-  files already carry inside them, read in process and without a document
-  parser.
-- Reads an Excel workbook's sheets as ruled tables, with a tab per sheet and a
-  toggle between the page image and the data — a twenty-sheet file is nineteen
-  sheets more than any single picture of it can show.
-- Falls back to Apple's thumbnail service for everything else — PowerPoint,
-  legacy Office, Keynote files with no embedded picture — which needs one named
-  sandbox exception, described in the security notes.
-- Falls back to metadata for unsupported or non-regular files.
+- Shows kind, size, modification date, and path, with the header badge carrying
+  the item's category colour.
+- **Text** in UTF-8, UTF-16, UTF-32, and common older encodings such as GB 18030
+  and Big5; any encoding but UTF-8 is named beside the file's details. A `.log`
+  file over the limit is shown from its end, any other from its beginning.
+- **Code** with line numbers, indentation guides, syntax colors, and
+  bracket-depth colors, for 35 languages and configuration formats. HTML is
+  shown as source and never rendered.
+- **Markdown** laid out from a safe subset: front matter, headings, lists and
+  task lists, tables, quotes, emphasis, strikethrough, rules, and fenced or
+  indented code. A link shows its label, an image a placeholder with its
+  description, and an HTML tag stays as written; none of them loads anything.
+- **CSV and TSV** as ruled tables, with a toggle to the source. The fields are
+  shown as written; no number, date, or formula is interpreted.
+- **Excel workbooks** (`.xlsx`, `.xlsm`) as ruled tables, with a tab per sheet
+  and a toggle between the page image, when there is one, and the data. A formula
+  shows the result the file saved, or else itself, and is never evaluated.
+- **PDF** through PDFKit, all pages, with links disarmed so a click never opens a
+  browser. A locked PDF is refused without asking for a password.
+- **Word** (`.doc`, `.docx`), RTF, and OpenDocument text re-typed onto the paper
+  surface, keeping structure and dropping the document's own fonts, links, and
+  pictures.
+- **Images** decoded through ImageIO to at most 2,048 px. An animation shows its
+  first frame and says how many there are.
+- **Sound and video** in Apple's inline player. Nothing plays until you press
+  play, and choosing another file stops it.
+- **Binary property lists** written out as XML.
+- **Pages, Keynote, Numbers, and some Office files** as the first-page picture
+  they already carry inside them, read in process and without a document parser.
+- **Everything else** — PowerPoint, legacy Office, SVG, recordings macOS cannot
+  play — as the picture Apple's thumbnail service draws of it, which needs one
+  named sandbox exception, listed [below](#privacy-and-security). Without such a
+  picture, an SVG is shown as its source, and for any other file the panel says
+  why there is none.
+
+**Actions**
+
+- The context menu of a row offers **进入此文件夹** (enter this folder),
+  **打开** (open), **打开方式** (open with), **在访达中显示** (reveal in Finder),
+  **拷贝** (copy the file), **拷贝名称** (copy its name), and **拷贝路径** (copy
+  its path).
+- Dragging a row out of the panel copies the file to where you drop it. Nothing
+  can be dropped into the panel.
+- Double-click and **Return** open documents only. Scripts, installers, disk
+  images, archives, Office files with macros, and unknown types are refused with
+  an explanation, because an easy slip must not start a program; **打开** in the
+  context menu still opens them. Links and Finder aliases are never opened.
+- Opening and revealing are requests to macOS, which decides whether a sandboxed
+  Quick Look panel may make them; a refusal is explained under the index, and
+  the file can still be copied or dragged out.
 
 **Paper interface**
 
@@ -138,6 +194,21 @@ from project version `1.0 (build 1)` and verified with Xcode 26.6.
   monospaced technical details.
 - Resizable index and content panes inside the Quick Look panel.
 - A deliberately fixed light palette rather than automatic Dark Mode styling.
+
+### Mouse and keyboard
+
+| Input | Effect |
+| --- | --- |
+| Click a folder row | Expand or collapse it |
+| Double-click a folder, or **Return** | Enter it |
+| Double-click a document, or **Return** | Open it in its default application |
+| **⌘[** · **⌘]** · **⌘↑** | Back · forward · up one folder |
+| **⌘F** | Go to the filter |
+| **Return** or **↓** in the filter | Move to the list |
+| **Esc** | Clear the filter; in the list with no filter set, close the panel |
+| **⌘C** in the list | Copy the selected file |
+
+**Space** stays with Quick Look, which closes the panel.
 
 ## How it works
 
@@ -149,66 +220,61 @@ Quick Look Extension
       │
       ├── bounded one-level directory enumeration
       ├── lazy expandable index + in-memory filter
-      └── capped text, Markdown, PDF, document, or image preview + metadata
+      └── capped preview of the selected file + metadata
 ```
 
-The extension registers only `public.folder` and `public.directory`. It holds
+The extension registers only `public.folder`, `public.directory`, and
+`public.volume`, so it previews folders and mounted volumes. It holds
 security-scoped access while the preview panel is alive because file and
-subfolder reads happen after the initial preview request, then releases that
+sub-folder reads happen after the initial preview request, then releases that
 access when the panel goes away.
 
 ## Privacy and security
 
 FoldPeek has no accounts, analytics, advertising, telemetry, update service, or
-runtime network access. It does not persist folder listings or previewed file
-contents.
+runtime network access. It does not store folder listings, file names, paths, or
+previewed contents. It remembers seven display settings between panels: sort
+key, sort direction, folders first, hidden files, text size, row height, and the
+position of the divider. They are kept in the extension's own sandbox container.
 
 The checked-in entitlements are intentionally small:
 
-| Target | Entitlements |
-| --- | --- |
-| Host app | `com.apple.security.app-sandbox` |
-| Quick Look extension | App Sandbox + `com.apple.security.files.user-selected.read-only` |
+| Target | Entitlement | Why |
+| --- | --- | --- |
+| Host app | `com.apple.security.app-sandbox` | Runs in the App Sandbox |
+| Quick Look extension | `com.apple.security.app-sandbox` | Runs in the App Sandbox |
+| Quick Look extension | `com.apple.security.files.user-selected.read-only` | Reads what you preview; cannot write it |
+| Quick Look extension | `com.apple.security.temporary-exception.mach-lookup.global-name` | Reaches one service, `com.apple.quicklook.ThumbnailsAgent`, which draws the pages FoldPeek cannot |
 
-The current bounds are enforced in source:
+These are the limits you may notice. All are fixed and enforced in source:
 
 | Bound | Limit |
 | --- | ---: |
-| Entries per directory | 2,000 |
-| Total entries per preview panel | 20,000 |
-| Expansion depth | 8 levels |
+| Entries listed per folder | 2,000 |
+| Entries read in all for the folder on show | 20,000 |
+| Expansion depth below the folder on show | 8 levels |
 | Text read per file | 256 KB |
+| Table rows, columns, and characters per cell | 400 × 32 × 240 |
+| Sheets per workbook | 64 |
 | Image file accepted | 64 MB |
 | Decoded image edge | 2,048 px |
 | PDF file accepted | 512 MB |
 | Word/RTF/OpenDocument file accepted | 32 MB |
 | Characters laid out from a document | 400,000 |
-| Workbook rows per sheet | 400 |
-| Workbook columns per row | 32 |
-| System page render accepted | 512 MB |
-| System page render timeout | 8 s |
-| Characters syntax-colored | 200,000 |
-| Characters laid out as Markdown | 200,000 |
+| Binary property list accepted | 16 MB |
+| Characters syntax-colored or laid out as Markdown | 200,000 |
+| System page render | 512 MB, 8 s |
 
-Text stays inert: rich text, graphics import, data detectors, clickable links,
-and text attachments are disabled. Images are decoded through ImageIO at a
-bounded pixel size. PDF pages are drawn by PDFKit with link annotations and data
-detectors turned off. Word, RTF, and OpenDocument files are read by AppKit with
-the document type stated rather than sniffed, and arrive stripped of their own
-links. Supported Office containers are parsed only for bounded embedded previews
-and workbook sheets; every other format is rendered by the system thumbnail
-service in Apple's process, never parsed here. Standalone archive browsing,
-HTML, SVG, subprocesses, external applications, and background helpers remain
-outside this edition's scope.
+The entry and depth limits start afresh in each folder you enter. The index and
+the inspector say when something was left out.
+[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#bounds) has the full list, with the
+constant behind each limit, and [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)
+has the trust boundaries, enforced capabilities, verification checklist, and
+residual risks.
 
-See [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) for the trust boundaries,
-enforced capabilities, verification checklist, and residual-risk notes.
+## Downloads
 
-## Current release
-
-FoldPeek `v1.0.0` is the first public macOS release. The app is a Universal 2
-build containing native `arm64` and `x86_64` executables for both the host and
-Quick Look extension.
+Each [release](https://github.com/ycl-2004/FoldPeek/releases) carries two files:
 
 | Artifact | Purpose |
 | --- | --- |
@@ -224,51 +290,64 @@ shasum -a 256 -c FoldPeek.zip.sha256
 ## FAQ
 
 <details>
-<summary>Why does search ignore files inside a folder I have not opened?</summary>
+<summary>Why do I still see another folder preview?</summary>
 
-Search is deliberately limited to nodes already loaded. A keystroke never walks
-the directory tree, so filtering cannot bypass the depth and item budgets or
-cause unexpected disk activity.
+Either FoldPeek is turned off, or another folder-preview extension is turned on
+as well. Check both in the list of Quick Look extensions; see
+[Quick start](#quick-start) for where it is.
+
+</details>
+
+<details>
+<summary>Why does the filter ignore files inside a folder I have not opened?</summary>
+
+The filter is deliberately limited to entries already read. A keystroke never
+walks the directory tree, so filtering cannot bypass the depth and item budgets
+or cause unexpected disk activity. **展开全部文件夹** (expand all folders) reads
+the tree first, within those budgets.
 
 </details>
 
 <details>
 <summary>Why do the arrow keys switch Finder selections instead of moving through the index?</summary>
 
-Finder owns those keys while its Quick Look panel is active. Use the pointer to
-select and expand rows inside FoldPeek.
+Quick Look leaves the arrow keys to Finder, which changes its selection with
+them. The index moves with them only while its list has the keyboard focus.
 
 </details>
 
 <details>
 <summary>How do I uninstall FoldPeek?</summary>
 
-Turn off **FoldPeek** under **System Settings → General → Login Items &
-Extensions → Quick Look**, then move `FoldPeek.app` to the Trash. FoldPeek does
-not install a helper, LaunchAgent, login item, or shared preference store.
+Turn off **FoldPeek** in the list of Quick Look extensions, then move
+`FoldPeek.app` to the Trash. FoldPeek installs no helper, LaunchAgent, or login
+item. What remains is the pair of sandbox containers macOS keeps for the app and
+its extension, the second of which holds the display settings. To remove them
+too, move `com.yichenlin.foldpeek` and `com.yichenlin.foldpeek.preview` in
+`~/Library/Containers` to the Trash; Finder may show them under the app's name.
 
 </details>
 
 <details>
 <summary>Can I send someone a built copy?</summary>
 
-Share the public
-[`v1.0.0` release](https://github.com/ycl-2004/FoldPeek/releases/tag/v1.0.0)
-together with [`INSTALL.md`](INSTALL.md). The build is ad-hoc signed and not
-notarized, so the recipient must explicitly trust it and clear macOS quarantine
-before opening it.
+Share the zip from the
+[latest release](https://github.com/ycl-2004/FoldPeek/releases/latest) together
+with [`INSTALL.md`](INSTALL.md), which is written in Simplified Chinese. The
+build is ad-hoc signed and not notarized, so the recipient must explicitly trust
+it and clear macOS quarantine before opening it.
 
 </details>
 
 ## Build from source
 
 <details>
-<summary>Requirements, build verification, and signing notes</summary>
+<summary>Requirements, build verification, tests, and signing notes</summary>
 
 Requirements:
 
-- macOS 13.0 or later
-- Xcode 15 or later
+- Xcode 16 or later, for the folder-based targets of the project
+- macOS 14.0 or later to run the unit tests; the app itself runs on macOS 13.0
 - No Swift Package Manager dependencies
 - No configured Apple Developer Team in the shared project
 
@@ -290,49 +369,69 @@ xcodebuild -project FoldPeek.xcodeproj \
   build
 ```
 
-The repository does not currently contain an automated test target. The Release
-build and Xcode static analysis are the available automated verification paths.
+Run the unit tests, which never launch the app:
 
-The manual packaging script performs a clean Universal 2 Release build,
-re-signs the host and extension with the repository entitlements, verifies the
-bundle signature, and writes `dist/FoldPeek.zip` and
-`dist/FoldPeek.zip.sha256`. It does not install the app, modify `/Applications`,
-register the extension, restart Finder, or download tools.
+```bash
+xcodebuild test -project FoldPeek.xcodeproj \
+  -scheme FoldPeekTests \
+  -destination 'platform=macOS' \
+  -derivedDataPath /tmp/FoldPeekDerivedData \
+  SYMROOT=/tmp/FoldPeekBuild \
+  OBJROOT=/tmp/FoldPeekIntermediates \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+`scripts/package.sh` is the manual packaging script. It makes a clean Universal 2
+Release build, re-signs the host and extension with the repository entitlements,
+refuses to continue unless the result is exactly what this document describes,
+and writes `dist/FoldPeek.zip` and `dist/FoldPeek.zip.sha256`.
+[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#packaging) lists its checks.
 
 </details>
 
 ## Project layout
 
 - `FoldPeekApp/` — SwiftUI onboarding host, app entitlements, and visual assets.
-- `FoldPeekPreviewExtension/` — Quick Look controller, index UI, source/Markdown/workbook rendering, and inspector views.
-- `Shared/` — file metadata, bounded directory loading, file preview loading, ZIP/XML helpers, and workbook reading.
-- `FoldPeek.xcodeproj/` — the two-target Xcode project.
-- `docs/DEVELOPMENT.md` — architecture, invariants, bounds, and verification guidance.
-- `docs/SECURITY_AUDIT.md` — current trust boundaries, limits, and residual risks.
+- `FoldPeekPreviewExtension/` — Quick Look controller, index, actions, settings, and every preview surface.
+- `Shared/` — file formats, bounded directory and file reading, and the ZIP, XML, CSV, property-list, and workbook readers.
+- `FoldPeekTests/` — unit tests for the two folders above.
+- `FoldPeek.xcodeproj/` — the three-target Xcode project.
+- `docs/DEVELOPMENT.md` — architecture, invariants, bounds, verification, and packaging.
+- `docs/SECURITY_AUDIT.md` — current trust boundaries, capabilities, and residual risks.
 - `scripts/package.sh` — manual ad-hoc packaging for direct sharing.
 - `artwork/` — source artwork used to generate the checked-in app icon set.
 
 ## Versioning and releases
 
 `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
-`FoldPeek.xcodeproj/project.pbxproj` are the version sources of truth for
-both targets. The current source is `1.0 (build 1)`.
+`FoldPeek.xcodeproj/project.pbxproj` are the version sources of truth for all
+targets. The source is version `2.0 (build 2)`; the FoldPeek app shows the
+version of an installed copy.
 
-Public releases use `v<version>` tags and attach stable `FoldPeek.zip` and
-`FoldPeek.zip.sha256` filenames. Future releases should bump both targets
-together and state their signing and notarization status explicitly.
+Public releases use three-part tags, `v2.0.0` for version 2.0, attach stable `FoldPeek.zip` and
+`FoldPeek.zip.sha256` filenames, and state their signing and notarization status
+explicitly.
 
 ## Known limitations
 
 - Ad-hoc packages are not Apple-notarized and require manual trust on another Mac.
-- Search covers only nodes already loaded into the current preview panel.
-- Finder keeps ownership of arrow-key navigation while Quick Look is open.
+- The filter covers only entries already read into the current preview panel.
 - The paper palette is intentionally light and does not follow Dark Mode.
-- Bounded text, Markdown, PDF, word-processing documents, supported raster
-  images, and supported XLSX/XLSM workbooks receive content previews.
-- Directory, tree, text, image, document, PDF, workbook, highlighting, and
-  Markdown limits are fixed.
-- The Xcode project currently has no automated test target or CI workflow.
+- The interface is in Simplified Chinese only, whatever language the Mac uses.
+  That includes the words macOS supplies, such as file types, dates, and sizes.
+- Workbooks show values, dates, and percentages; other number formats, charts,
+  and cell styling are not reproduced.
+- Animated images show their first frame only.
+- Archives are listed as files; their contents are not shown.
+- All limits are fixed and cannot be changed in the interface.
+- There is no CI workflow; the tests and the packaging script are run by hand.
+
+## Future directions
+
+Neither of these exists yet:
+
+- **Previewing inside archives**, such as ZIP files, without unpacking them.
+- **An icon or grid view** of the index, beside the list.
 
 ## License
 
