@@ -284,7 +284,7 @@ xcodebuild test -project FoldPeek.xcodeproj \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-`scripts/package.sh` 是手動封裝指令檔。它會執行乾淨的 Universal 2 Release 建置，以儲存庫中的 entitlements 重新簽署主 App 與延伸功能，結果與本文件所述不完全相符就拒絕繼續，最後寫出 `dist/FoldPeek.zip` 與 `dist/FoldPeek.zip.sha256`。各項檢查列在 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#packaging)。
+`scripts/package.sh` 是手動封裝指令檔。它會執行乾淨的 Universal 2 Release 建置，移除偵錯符號，以儲存庫中的 entitlements 重新簽署主 App 與延伸功能，結果與本文件所述不完全相符就拒絕繼續，最後寫出 `dist/FoldPeek.zip` 與 `dist/FoldPeek.zip.sha256`。各項檢查列在 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#packaging)。
 
 </details>
 

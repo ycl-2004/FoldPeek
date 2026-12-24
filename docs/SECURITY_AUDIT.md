@@ -275,11 +275,12 @@ search, sharing, services, and contacts.
 ## Packaging
 
 `scripts/package.sh` is manual and project-local. It builds a Universal 2
-Release app, re-signs the host and extension with the checked-in entitlements and
-the hardened runtime, and writes a ZIP plus SHA-256 checksum. It refuses to do so
-if the signature, bundle identifiers, architectures, entitlements, or registered
-content types differ from what this document states, or if `get-task-allow` is
-present. [`DEVELOPMENT.md`](DEVELOPMENT.md#packaging) lists the checks.
+Release app, removes its debugging symbols, re-signs the host and extension with
+the checked-in entitlements and the hardened runtime, and writes a ZIP plus
+SHA-256 checksum. It refuses to do so if the signature, bundle identifiers,
+architectures, entitlements, or registered content types differ from what this
+document states, if `get-task-allow` is present, or if an executable names a
+folder of the Mac that built it. [`DEVELOPMENT.md`](DEVELOPMENT.md#packaging) lists the checks.
 
 The script does not install the app, modify `/Applications`, restart Finder,
 register the extension, download a tool, or create a persistent hook. It

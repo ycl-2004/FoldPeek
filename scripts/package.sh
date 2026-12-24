@@ -52,6 +52,15 @@ if [[ ! -d "$APP" ]]; then
   exit 1
 fi
 
+HOST_BINARY="$APP/Contents/MacOS/FoldPeek"
+EXT_BINARY="$APPEX/Contents/MacOS/FoldPeekPreviewExtension"
+
+# A build keeps its debugging symbols, and they name the folders it was built
+# in: this Mac's user and where the repository sits. The warning strip gives
+# about the signature is expected; both are signed again below.
+echo "==> Removing debugging symbols"
+strip -S "$HOST_BINARY" "$EXT_BINARY" 2>/dev/null
+
 # Ad-hoc signing injects com.apple.security.get-task-allow, which lets any
 # process attach a debugger. Re-sign with the entitlements this repo declares
 # so a shipped build carries exactly those and nothing else.
@@ -99,8 +108,8 @@ app_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$A
 app_build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")
 host_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")
 ext_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APPEX/Contents/Info.plist")
-host_archs=$(lipo -archs "$APP/Contents/MacOS/FoldPeek")
-ext_archs=$(lipo -archs "$APPEX/Contents/MacOS/FoldPeekPreviewExtension")
+host_archs=$(lipo -archs "$HOST_BINARY")
+ext_archs=$(lipo -archs "$EXT_BINARY")
 host_entitlements=$(count_entitlements "$host_signature")
 ext_entitlements=$(count_entitlements "$ext_signature")
 echo "    version:                $app_version (build $app_build)"
@@ -114,6 +123,11 @@ echo "    extension entitlements: $ext_entitlements (expected 3)"
 if [[ "$host_bundle_id" != "com.yichenlin.foldpeek" \
   || "$ext_bundle_id" != "com.yichenlin.foldpeek.preview" ]]; then
   echo "Unexpected bundle identity — refusing to package." >&2
+  exit 1
+fi
+
+if LC_ALL=C grep -a -q -F -e "$ROOT/" -e "$HOME/" "$HOST_BINARY" "$EXT_BINARY"; then
+  echo "An executable names a folder of this Mac — refusing to package." >&2
   exit 1
 fi
 

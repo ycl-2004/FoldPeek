@@ -250,11 +250,11 @@ A second copy of the extension on the same Mac can be the one Quick Look loads. 
 
 ## Packaging
 
-`./scripts/package.sh` builds a clean Universal 2 Release, signs it ad hoc with the hardened runtime and the repository entitlements, and unregisters the build copy from LaunchServices. Ad-hoc builds carry `com.apple.security.get-task-allow` until that second signing, so only its output is fit to hand on. It then stops without a package unless:
+`./scripts/package.sh` builds a clean Universal 2 Release, removes the debugging symbols, which name the folders it was built in, signs it ad hoc with the hardened runtime and the repository entitlements, and unregisters the build copy from LaunchServices. Ad-hoc builds carry `com.apple.security.get-task-allow` until that second signing, so only its output is fit to hand on. It then stops without a package unless:
 
 - the signature of the whole bundle verifies,
 - the bundle identifiers are `com.yichenlin.foldpeek` and `com.yichenlin.foldpeek.preview`,
-- both executables contain `arm64` and `x86_64`,
+- both executables contain `arm64` and `x86_64`, and neither names a folder of the Mac that built it,
 - the host has one entitlement and the extension three, the sandbox and read-only flags are on, and the lookup names the thumbnail service alone,
 - the extension registers exactly the three content types above, and
 - neither signature carries `get-task-allow`.

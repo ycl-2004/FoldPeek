@@ -382,7 +382,8 @@ xcodebuild test -project FoldPeek.xcodeproj \
 ```
 
 `scripts/package.sh` is the manual packaging script. It makes a clean Universal 2
-Release build, re-signs the host and extension with the repository entitlements,
+Release build, removes its debugging symbols, re-signs the host and extension
+with the repository entitlements,
 refuses to continue unless the result is exactly what this document describes,
 and writes `dist/FoldPeek.zip` and `dist/FoldPeek.zip.sha256`.
 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#packaging) lists its checks.
