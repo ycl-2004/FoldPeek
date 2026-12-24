@@ -274,7 +274,7 @@ residual risks.
 
 ## Downloads
 
-Each [release](https://github.com/ycl-2004/FoldPeek/releases) carries two files:
+The [latest release](https://github.com/ycl-2004/FoldPeek/releases/latest) carries two files:
 
 | Artifact | Purpose |
 | --- | --- |

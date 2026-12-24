@@ -194,7 +194,7 @@ FoldPeek 沒有帳號、分析、廣告、遙測或更新服務，執行時也�
 
 ## 下載
 
-每個[發布版本](https://github.com/ycl-2004/FoldPeek/releases)都附有兩個檔案：
+[最新版本](https://github.com/ycl-2004/FoldPeek/releases/latest)附有兩個檔案：
 
 | 檔案 | 用途 |
 | --- | --- |
