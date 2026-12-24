@@ -6,7 +6,8 @@ struct FoldPeekApp: App {
         WindowGroup {
             WelcomeView()
         }
-        .defaultSize(width: 640, height: 480)
+        // Tall enough to show the whole page without scrolling.
+        .defaultSize(width: 760, height: 720)
         .windowResizability(.contentMinSize)
     }
 }

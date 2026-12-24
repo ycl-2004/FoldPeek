@@ -24,12 +24,13 @@
 	<dict>
 		<key>NSExtensionAttributes</key>
 		<dict>
-			<key>QLIsDataLessPreview</key>
+			<key>QLIsDataBasedPreview</key>
 			<false/>
 			<key>QLSupportedContentTypes</key>
 			<array>
 				<string>public.folder</string>
 				<string>public.directory</string>
+				<string>public.volume</string>
 			</array>
 			<key>QLSupportsSearchableItems</key>
 			<false/>

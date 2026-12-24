@@ -1,160 +1,182 @@
 import AppKit
 
-/// Sets one worksheet as a ruled table on the paper surface.
+/// Sets one worksheet, or the records of a text file, as a ruled table on the
+/// paper surface.
 ///
-/// The layout is the same one `MarkdownRenderer` uses for its tables: padded
-/// monospace columns, and the `.markdownTable` / `.markdownTableRow` attributes
-/// that `CodeTextView` reads to band the header and rule each row. Reusing
-/// those attributes is deliberate — a spreadsheet and a Markdown table are the
-/// same thing on the page, and they should not be drawn by two sets of rules.
+/// The layout is the same one `MarkdownRenderer` uses for its tables: columns
+/// placed by `TableLayout`, and the `.markdownTable` / `.markdownTableRow`
+/// attributes that `CodeTextView` reads to band the header and rule each row.
+/// Reusing those attributes is deliberate — a spreadsheet and a Markdown table
+/// are the same thing on the page, and they should not be drawn by two sets of
+/// rules.
 ///
 /// Cell text arrives as characters and is set as characters. Nothing here reads
 /// a cell as markup, a formula, or a reference.
 enum WorkbookRenderer {
-    /// A row wider than this is cut, because past it the columns no longer
-    /// align on any pane a person would actually open.
-    static let maximumRenderedColumns = 16
-    /// Characters shown per cell before the column is elided.
-    static let maximumRenderedCellWidth = 28
+    /// Stacks several notes inside one paragraph, without paragraph spacing.
+    private static let lineSeparator = "\u{2028}"
 
     static func render(_ sheet: Workbook.Sheet) -> NSAttributedString {
-        guard !sheet.rows.isEmpty else {
-            return NSAttributedString(
+        let output = NSMutableAttributedString()
+
+        // What changes how the whole sheet should be read goes above it.
+        let above = headerNotes(for: sheet)
+        if !above.isEmpty {
+            output.append(note(above.joined(separator: lineSeparator) + "\n"))
+        }
+
+        if !sheet.isEmpty {
+            output.append(table(for: sheet))
+        } else if sheet.readFailure == nil, !sheet.isTruncated, !sheet.isColumnTruncated {
+            output.append(NSAttributedString(
                 string: "此工作表为空。",
                 attributes: [
                     .font: PaperTheme.serif(12),
                     .foregroundColor: PaperTheme.inkSoft
                 ]
-            )
+            ))
         }
 
-        let columnCount = min(sheet.rows.map(\.count).max() ?? 0, maximumRenderedColumns)
-        guard columnCount > 0 else {
-            return NSAttributedString(string: "此工作表为空。", attributes: [
-                .font: PaperTheme.serif(12),
-                .foregroundColor: PaperTheme.inkSoft
-            ])
+        let below = truncationNotes(for: sheet)
+        if !below.isEmpty {
+            output.append(note("\n" + below.joined(separator: lineSeparator)))
         }
+        return output
+    }
 
-        // Widths are measured on the elided text, so a single long cell cannot
-        // push every other column off the pane.
-        var cells: [[String]] = []
-        var widths = [Int](repeating: 0, count: columnCount)
-        for row in sheet.rows {
-            var rendered: [String] = []
-            for column in 0..<columnCount {
-                let text = elide(column < row.count ? row[column] : "")
-                widths[column] = max(widths[column], displayWidth(text))
-                rendered.append(text)
+    /// One paragraph per row: the sheet's own row number, then the cells, each
+    /// behind a tab. Row 0 is the header, so a sheet without one starts at 1.
+    private static func table(for sheet: Workbook.Sheet) -> NSAttributedString {
+        let gutterFont = PaperTheme.mono(9)
+        let digits = String(sheet.rowNumbers.max() ?? 0).count
+        let columnCount = sheet.rows.map(\.count).max() ?? 0
+        var widths = [CGFloat](repeating: 0, count: columnCount + 1)
+        widths[0] = TableLayout.width(of: String(repeating: "0", count: digits), font: gutterFont)
+
+        let table = NSMutableAttributedString()
+        var header = TableLayout.CellFitter(font: PaperTheme.mono(10, weight: .semibold))
+        var body = TableLayout.CellFitter(font: PaperTheme.mono(10))
+        let firstRow = sheet.hasHeader ? 0 : 1
+        for (offset, (number, row)) in zip(sheet.rowNumbers, sheet.rows).enumerated() {
+            let rowIndex = firstRow + offset
+            let isHeader = rowIndex == 0
+            var cells = ""
+            for (column, cell) in row.enumerated() {
+                let drawn = isHeader ? header.fit(cell) : body.fit(cell)
+                widths[column + 1] = max(widths[column + 1], drawn.width)
+                cells += "\t" + drawn.text
             }
-            cells.append(rendered)
-        }
 
-        let output = NSMutableAttributedString()
-        let gutterWidth = displayWidth("\(sheet.rows.count)")
-
-        for (rowIndex, row) in cells.enumerated() {
-            let rowStart = output.length
-
-            // A row number, so a reader can say which line they are looking at
-            // the way they would in the spreadsheet itself.
-            let label = "\(rowIndex + 1)"
-            output.append(NSAttributedString(
-                string: String(repeating: " ", count: gutterWidth - displayWidth(label)) + label + "  ",
+            let rowStart = table.length
+            let label = String(number)
+            table.append(NSAttributedString(
+                string: String(repeating: " ", count: digits - label.count) + label,
                 attributes: [
-                    .font: PaperTheme.mono(9),
+                    .font: gutterFont,
                     .foregroundColor: PaperTheme.Syntax.gutterText
                 ]
             ))
-
-            for (column, text) in row.enumerated() {
-                output.append(NSAttributedString(
-                    string: text,
-                    attributes: [
-                        .font: PaperTheme.mono(10, weight: rowIndex == 0 ? .semibold : .regular),
-                        .foregroundColor: rowIndex == 0 ? PaperTheme.ink : PaperTheme.inkSoft
-                    ]
-                ))
-                let padding = widths[column] - displayWidth(text) + 3
-                if padding > 0, column < columnCount - 1 {
-                    output.append(NSAttributedString(
-                        string: String(repeating: " ", count: padding),
-                        attributes: [.font: PaperTheme.mono(10)]
-                    ))
-                }
-            }
-
-            output.addAttribute(
+            table.append(NSAttributedString(
+                string: cells,
+                attributes: [
+                    .font: isHeader ? header.font : body.font,
+                    .foregroundColor: isHeader ? PaperTheme.ink : PaperTheme.inkSoft
+                ]
+            ))
+            table.addAttribute(
                 .markdownTableRow,
                 value: NSNumber(value: rowIndex),
-                range: NSRange(location: rowStart, length: output.length - rowStart)
+                range: NSRange(location: rowStart, length: table.length - rowStart)
             )
-            output.append(NSAttributedString(
+            table.append(NSAttributedString(
                 string: "\n",
-                attributes: [.font: PaperTheme.mono(10)]
+                attributes: [.font: body.font]
             ))
         }
 
-        let style = NSMutableParagraphStyle()
-        style.lineSpacing = 6
-        style.paragraphSpacing = 7
-        style.lineBreakMode = .byClipping
-        style.firstLineHeadIndent = 16
-        style.headIndent = 16
-
-        output.addAttributes(
-            [.paragraphStyle: style, .markdownTable: true],
-            range: NSRange(location: 0, length: output.length)
+        table.addAttribute(
+            .paragraphStyle,
+            value: TableLayout.paragraphStyle(columnWidths: widths),
+            range: NSRange(location: 0, length: table.length)
         )
+        // The line break after the last row stays outside: where the text ends
+        // with it, another line begins, and the panel would reach around that.
+        table.addAttribute(
+            .markdownTable,
+            value: TableLayout.width(columnWidths: widths),
+            range: NSRange(location: 0, length: table.length - 1)
+        )
+        return table
+    }
 
+    private static func headerNotes(for sheet: Workbook.Sheet) -> [String] {
+        let entryLimit = ByteCountFormatter.string(
+            fromByteCount: Int64(ZipArchive.maximumEntryBytes),
+            countStyle: .memory
+        )
+        var notes: [String] = []
+
+        switch sheet.visibility {
+        case .visible: break
+        case .hidden: notes.append("此工作表在原文件中是隐藏的。")
+        case .veryHidden: notes.append("此工作表在原文件中是深度隐藏的。")
+        }
+
+        if sheet.omittedSheetCount > 0 {
+            notes.append(
+                "工作簿超过 \(WorkbookReader.maximumSheets) 张工作表，另有 \(sheet.omittedSheetCount) 张未读取。"
+            )
+        }
+
+        switch sheet.readFailure {
+        case .tooLarge: notes.append("此工作表过大（解压后超过 \(entryLimit)），未读取。")
+        case .unreadable: notes.append("无法读取此工作表。")
+        case .chart: notes.append("此工作表只有图表，没有单元格可显示。")
+        case .budgetSpent: notes.append("工作簿内容过多，已达读取上限，此工作表未读取。")
+        case nil: break
+        }
+
+        if let missingText = sheet.missingText {
+            let cause: String
+            switch missingText {
+            case .tableTooLarge: cause = "共享字符串表过大（解压后超过 \(entryLimit)）"
+            case .tableOverCapacity: cause = "共享字符串超过 \(WorkbookReader.maximumSharedStrings) 条"
+            case .tableIncomplete: cause = "共享字符串表缺失或不完整"
+            }
+            notes.append("\(cause)，部分文字单元格显示为\(WorkbookReader.missingTextPlaceholder)。")
+        }
+        return notes
+    }
+
+    private static func truncationNotes(for sheet: Workbook.Sheet) -> [String] {
+        var notes: [String] = []
         if sheet.isTruncated {
-            output.append(note("此工作表超出上限，仅显示前 \(WorkbookReader.maximumRows) 行。"))
+            let extent = sheet.rowNumbers.last.map { "第 \($0) 行之后的内容未显示" } ?? "部分内容未显示"
+            // A long text file can run out of its byte limit before its rows.
+            let limit = sheet.rows.count < WorkbookReader.maximumRows
+                ? "内容超出读取上限"
+                : "行数超出上限（\(WorkbookReader.maximumRows) 行）"
+            notes.append("\(limit)，\(extent)。")
         }
-        if (sheet.rows.map(\.count).max() ?? 0) > maximumRenderedColumns {
-            output.append(note("列数超出上限，仅显示前 \(maximumRenderedColumns) 列。"))
+        if sheet.isColumnTruncated {
+            notes.append("列数超出上限，仅显示前 \(WorkbookReader.maximumColumns) 列。")
         }
-        return output
+        return notes
     }
 
     private static func note(_ text: String) -> NSAttributedString {
         let style = NSMutableParagraphStyle()
         style.paragraphSpacingBefore = 12
-        style.firstLineHeadIndent = 16
-        style.headIndent = 16
+        style.paragraphSpacing = 10
+        style.firstLineHeadIndent = TableLayout.inset
+        style.headIndent = TableLayout.inset
         return NSAttributedString(
-            string: "\n" + text,
+            string: text,
             attributes: [
                 .font: PaperTheme.mono(9),
-                .foregroundColor: PaperTheme.inkFaint,
+                .foregroundColor: PaperTheme.inkSoft,
                 .paragraphStyle: style
             ]
         )
-    }
-
-    private static func elide(_ text: String) -> String {
-        guard displayWidth(text) > maximumRenderedCellWidth else { return text }
-        var kept = ""
-        var width = 0
-        for character in text {
-            let step = displayWidth(String(character))
-            if width + step > maximumRenderedCellWidth - 1 { break }
-            kept.append(character)
-            width += step
-        }
-        return kept + "…"
-    }
-
-    /// Full-width characters occupy two monospace cells; without this the
-    /// columns of any CJK sheet drift apart.
-    private static func displayWidth(_ text: String) -> Int {
-        text.unicodeScalars.reduce(0) { total, scalar in
-            switch scalar.value {
-            case 0x1100...0x115F, 0x2E80...0xA4CF, 0xAC00...0xD7A3,
-                 0xF900...0xFAFF, 0xFE30...0xFE6F, 0xFF00...0xFF60, 0xFFE0...0xFFE6:
-                return total + 2
-            default:
-                return total + 1
-            }
-        }
     }
 }

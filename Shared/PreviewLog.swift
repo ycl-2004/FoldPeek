@@ -7,8 +7,9 @@ import os
 /// that matters — running inside Quick Look, under the sandbox Quick Look
 /// gives it — so the reasons a render failed are otherwise invisible. These
 /// lines go to the local unified log and nowhere else: nothing is written to
-/// disk by this file, nothing is sent anywhere, and no file contents or
-/// filenames are recorded, only the stage and the error.
+/// disk by this file, nothing is sent anywhere, and no file contents,
+/// filenames, or extensions are recorded — only the stage, the file's broad
+/// category, and the error.
 enum PreviewLog {
     private static let logger = Logger(
         subsystem: "com.yichenlin.foldpeek",

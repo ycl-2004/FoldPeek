@@ -56,404 +56,252 @@ final class PaperCardView: NSView {
     }
 }
 
+// MARK: - Diamond
+
+extension NSBezierPath {
+    /// The mark that ends the divider and follows the wordmark.
+    convenience init(diamondAt center: NSPoint, radius: CGFloat) {
+        self.init()
+        move(to: NSPoint(x: center.x, y: center.y - radius))
+        line(to: NSPoint(x: center.x + radius, y: center.y))
+        line(to: NSPoint(x: center.x, y: center.y + radius))
+        line(to: NSPoint(x: center.x - radius, y: center.y))
+        close()
+    }
+}
+
 // MARK: - Split view
+
+extension NSTextField {
+    /// For labels that print a file's own text: a long name or path truncates
+    /// instead of widening its column. Both priorities sit below the split
+    /// view's holding priorities (250 and 251), so neither can move the divider.
+    func yieldToSplitDivider() {
+        let priority = NSLayoutConstraint.Priority(200)
+        setContentCompressionResistancePriority(priority, for: .horizontal)
+        setContentHuggingPriority(priority, for: .horizontal)
+    }
+}
 
 /// A split view whose divider is a hairline pinned between two wine diamonds.
 ///
 /// The thickness is larger than the drawn line on purpose: it is the drag
 /// target, and a one-point divider is close to impossible to grab.
+///
+/// The first pane keeps a fixed share of the width until the reader moves the
+/// divider; from then on the holding priorities alone decide.
 final class DiamondSplitView: NSSplitView {
     private let diamondRadius: CGFloat = 4.5
     private let diamondInset: CGFloat = 6
 
+    /// Called when the reader has let go of the divider, with the first pane's
+    /// new share of the width.
+    var onReaderMove: ((CGFloat) -> Void)?
+
+    /// Holds the first pane at its share; inactive once the reader takes over.
+    private var proportion: NSLayoutConstraint?
+    /// The width the panes were last laid out in, and where that put the divider.
+    private var settledWidth: CGFloat = 0
+    private var settledPosition: CGFloat = 0
+
     override var dividerThickness: CGFloat { 11 }
     override var dividerColor: NSColor { .clear }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        observeDivider()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        observeDivider()
+    }
+
+    /// Gives the first pane `share` of the width, at every width, until the
+    /// reader next moves the divider.
+    ///
+    /// A constraint rather than `setPosition`, which simulates a drag and so
+    /// depends on how the views around the panel are laid out. Its priority is
+    /// just under a real drag's, which therefore always wins.
+    func holdDivider(atShare share: CGFloat) {
+        proportion?.isActive = false
+        let constraint = arrangedSubviews[0].widthAnchor.constraint(equalTo: widthAnchor, multiplier: share)
+        constraint.priority = NSLayoutConstraint.Priority(
+            NSLayoutConstraint.Priority.dragThatCannotResizeWindow.rawValue - 1
+        )
+        constraint.isActive = true
+        proportion = constraint
+        // Where this puts the divider is no move of the reader's, so the next
+        // layout takes its position as settled.
+        settledWidth = 0
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        guard bounds.width != settledWidth, let first = arrangedSubviews.first else { return }
+        settledWidth = bounds.width
+        settledPosition = first.frame.width
+    }
+
+    /// Observed rather than taken from the delegate: implementing the delegate's
+    /// sizing methods would switch the split view away from Auto Layout.
+    private func observeDivider() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(panesDidResize),
+            name: NSSplitView.didResizeSubviewsNotification,
+            object: self
+        )
+    }
+
+    /// At an unchanged width only the reader moves the divider: file text yields
+    /// to the constraints here, and the minimum widths bite only on a resize.
+    @objc private func panesDidResize() {
+        guard bounds.width == settledWidth,
+              let first = arrangedSubviews.first,
+              abs(first.frame.width - settledPosition) > 1
+        else { return }
+
+        settledPosition = first.frame.width
+        proportion?.isActive = false
+
+        // A delayed perform waits for the run loop's default mode, which does
+        // not run while the divider is being dragged, so a drag reports once.
+        let report = #selector(reportReaderMove)
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: report, object: nil)
+        perform(report, with: nil, afterDelay: 0)
+    }
+
+    @objc private func reportReaderMove() {
+        guard bounds.width > 0, let first = arrangedSubviews.first else { return }
+        onReaderMove?(first.frame.width / bounds.width)
+    }
 
     override func drawDivider(in rect: NSRect) {
         PaperTheme.hairline.setFill()
         let line = NSRect(x: rect.midX - 0.5, y: rect.minY, width: 1, height: rect.height)
         line.fill()
 
-        drawDiamond(centeredAt: NSPoint(x: rect.midX, y: rect.minY + diamondInset))
-        drawDiamond(centeredAt: NSPoint(x: rect.midX, y: rect.maxY - diamondInset))
-    }
-
-    private func drawDiamond(centeredAt center: NSPoint) {
-        let path = NSBezierPath()
-        path.move(to: NSPoint(x: center.x, y: center.y - diamondRadius))
-        path.line(to: NSPoint(x: center.x + diamondRadius, y: center.y))
-        path.line(to: NSPoint(x: center.x, y: center.y + diamondRadius))
-        path.line(to: NSPoint(x: center.x - diamondRadius, y: center.y))
-        path.close()
         PaperTheme.wine.setFill()
-        path.fill()
+        for y in [rect.minY + diamondInset, rect.maxY - diamondInset] {
+            NSBezierPath(diamondAt: NSPoint(x: rect.midX, y: y), radius: diamondRadius).fill()
+        }
     }
 }
 
-// MARK: - Index list
+// MARK: - Sideways strip
 
-/// An outline view with no disclosure triangles.
-///
-/// A click anywhere on a folder row already opens it, so the triangle was a
-/// second, smaller target for the same action — indentation and the folder
-/// glyph carry the hierarchy instead.
-final class IndexOutlineView: NSOutlineView {
-    override func frameOfOutlineCell(atRow row: Int) -> NSRect { .zero }
-}
+/// One row of controls that scrolls sideways when it is wider than its place.
+/// The row fades out at an edge that has more behind it.
+final class PaperStripView: NSScrollView {
+    private let spacing: CGFloat
+    private let row = FlippedView()
+    private let leadingFade: EdgeFadeView
+    private let trailingFade: EdgeFadeView
+    private static let fadeWidth: CGFloat = 22
 
-// MARK: - Index rows
-
-/// Selection is a soft denim block with a wine marker on the trailing edge.
-final class IndexRowView: NSTableRowView {
-    /// Headings are not selectable and take no selection block.
-    var isHeading = false {
-        didSet { needsDisplay = true }
-    }
-
-    override var isFlipped: Bool { true }
-
-    override func drawSelection(in dirtyRect: NSRect) {
-        guard !isHeading else { return }
-        guard selectionHighlightStyle != .none else { return }
-
-        let block = bounds.insetBy(dx: 6, dy: 1)
-        let path = NSBezierPath(
-            roundedRect: block,
-            xRadius: PaperTheme.rowCornerRadius,
-            yRadius: PaperTheme.rowCornerRadius
-        )
-        PaperTheme.denimSoft.setFill()
-        path.fill()
-
-        let marker = NSRect(x: block.maxX - 3, y: block.minY, width: 3, height: block.height)
-        PaperTheme.wine.setFill()
-        NSBezierPath(roundedRect: marker, xRadius: 1.5, yRadius: 1.5).fill()
-    }
-
-}
-
-/// One index row: a folder glyph or a wine type mark, a serif name, and a
-/// right-aligned monospaced figure.
-final class IndexCellView: NSTableCellView {
-    let glyphView = NSImageView()
-    let typeLabel = NSTextField(labelWithString: "")
-    let nameLabel = NSTextField(labelWithString: "")
-    let trailingLabel = NSTextField(labelWithString: "")
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        assembleRow()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        assembleRow()
-    }
-
-    func showFolder(symbol: String, tint: NSColor) {
-        glyphView.isHidden = false
-        typeLabel.isHidden = true
-        glyphView.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
-        glyphView.contentTintColor = tint
-    }
-
-    /// The extension tag, printed in its category's ink on a wash of the same
-    /// hue. The chip is what turns a column of filenames into something you can
-    /// scan by kind without reading a single word.
-    func showType(_ text: String, color: NSColor) {
-        glyphView.isHidden = true
-        typeLabel.isHidden = false
-        typeLabel.stringValue = text
-        typeLabel.textColor = color
-        chipColor = color
-        needsDisplay = true
-    }
-
-    private var chipColor: NSColor?
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        guard !typeLabel.isHidden, let chipColor else { return }
-
-        let chip = typeLabel.frame.insetBy(dx: 0, dy: -3.5)
-        let path = NSBezierPath(roundedRect: chip, xRadius: 3, yRadius: 3)
-        chipColor.withAlphaComponent(PaperTheme.Category.chipFill).setFill()
-        path.fill()
-        chipColor.withAlphaComponent(PaperTheme.Category.chipStroke).setStroke()
-        path.lineWidth = 0.75
-        path.stroke()
-    }
-
-    private func assembleRow() {
-        glyphView.translatesAutoresizingMaskIntoConstraints = false
-        glyphView.imageScaling = .scaleProportionallyDown
-
-        typeLabel.translatesAutoresizingMaskIntoConstraints = false
-        typeLabel.font = PaperTheme.mono(8, weight: .medium)
-        typeLabel.textColor = PaperTheme.wine
-        typeLabel.alignment = .center
-        typeLabel.lineBreakMode = .byClipping
-
-        nameLabel.translatesAutoresizingMaskIntoConstraints = false
-        nameLabel.font = PaperTheme.serif(13)
-        nameLabel.textColor = PaperTheme.ink
-        nameLabel.lineBreakMode = .byTruncatingMiddle
-
-        trailingLabel.translatesAutoresizingMaskIntoConstraints = false
-        trailingLabel.font = PaperTheme.mono(10)
-        trailingLabel.textColor = PaperTheme.inkFaint
-        trailingLabel.alignment = .right
-        trailingLabel.setContentHuggingPriority(.required, for: .horizontal)
-        trailingLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        addSubview(glyphView)
-        addSubview(typeLabel)
-        addSubview(nameLabel)
-        addSubview(trailingLabel)
-        textField = nameLabel
-
-        NSLayoutConstraint.activate([
-            glyphView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glyphView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            glyphView.widthAnchor.constraint(equalToConstant: 26),
-
-            typeLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
-            typeLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            typeLabel.widthAnchor.constraint(equalToConstant: 26),
-
-            nameLabel.leadingAnchor.constraint(equalTo: glyphView.trailingAnchor, constant: 8),
-            nameLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-
-            trailingLabel.leadingAnchor.constraint(greaterThanOrEqualTo: nameLabel.trailingAnchor, constant: 10),
-            trailingLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            trailingLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
-    }
-}
-
-// MARK: - Category legend
-
-/// One pill in the legend: a dot in the category's ink, its Latin tag, and how
-/// many rows carry it.
-final class CategoryPillView: NSView {
-    let category: FileCategory
-    private let count: Int
-    private var isPressed = false
-
-    var onSelect: ((FileCategory) -> Void)?
-
-    override var isFlipped: Bool { true }
-
-    init(category: FileCategory, count: Int) {
-        self.category = category
-        self.count = count
+    /// - Parameter backdrop: The surface behind the row, which it fades into.
+    init(spacing: CGFloat, backdrop: NSColor) {
+        self.spacing = spacing
+        leadingFade = EdgeFadeView(color: backdrop, isLeading: true)
+        trailingFade = EdgeFadeView(color: backdrop, isLeading: false)
         super.init(frame: .zero)
-        toolTip = "\(category.title) · \(count)"
+        drawsBackground = false
+        borderType = .noBorder
+        hasHorizontalScroller = false
+        hasVerticalScroller = false
+        verticalScrollElasticity = .none
+        documentView = row
+        addSubview(leadingFade)
+        addSubview(trailingFade)
+
+        contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(updateFades),
+            name: NSView.boundsDidChangeNotification,
+            object: contentView
+        )
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is unused") }
 
-    private var label: NSAttributedString {
-        NSAttributedString(
-            string: "\(category.tag)  \(count)",
-            attributes: [
-                .font: PaperTheme.mono(8, weight: .medium),
-                .foregroundColor: category.color
-            ]
-        )
-    }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: (label.size().width + 26).rounded(), height: 19)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let body = bounds.insetBy(dx: 0.5, dy: 0.5)
-        let path = NSBezierPath(roundedRect: body, xRadius: 4, yRadius: 4)
-        category.color.withAlphaComponent(isPressed ? 0.22 : 0.10).setFill()
-        path.fill()
-        category.color.withAlphaComponent(0.25).setStroke()
-        path.lineWidth = 0.75
-        path.stroke()
-
-        let dot = NSRect(x: 7, y: bounds.midY - 2.5, width: 5, height: 5)
-        category.color.setFill()
-        NSBezierPath(ovalIn: dot).fill()
-
-        label.draw(at: NSPoint(x: 17, y: (bounds.height - label.size().height) / 2))
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        isPressed = true
-        needsDisplay = true
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        isPressed = false
-        needsDisplay = true
-        if bounds.contains(convert(event.locationInWindow, from: nil)) {
-            onSelect?(category)
+    /// Lays the controls out from the left, each at its own size, and starts
+    /// over at the first one.
+    func show(_ controls: [NSView]) {
+        row.subviews.forEach { $0.removeFromSuperview() }
+        var x: CGFloat = 0
+        var height: CGFloat = 0
+        for control in controls {
+            let size = control.intrinsicContentSize
+            control.frame = NSRect(origin: NSPoint(x: x, y: 0), size: size)
+            row.addSubview(control)
+            x += size.width + spacing
+            height = max(height, size.height)
         }
-    }
-}
-
-/// The strip under the search field: every group present in this folder, in
-/// order, as a jump target.
-///
-/// It earns its space twice — it is the key that explains what the colours in
-/// the list mean, and it is how you reach the eleventh group without dragging
-/// a scroller past the first ten.
-final class CategoryLegendView: NSView {
-    var onSelect: ((FileCategory) -> Void)?
-
-    private var pills: [CategoryPillView] = []
-    private let pillSpacing: CGFloat = 5
-    private let rowSpacing: CGFloat = 5
-
-    override var isFlipped: Bool { true }
-
-    func update(_ groups: [(category: FileCategory, count: Int)]) {
-        pills.forEach { $0.removeFromSuperview() }
-        pills = groups.map { group in
-            let pill = CategoryPillView(category: group.category, count: group.count)
-            pill.onSelect = { [weak self] in self?.onSelect?($0) }
-            addSubview(pill)
-            return pill
-        }
-        isHidden = pills.count < 2
+        row.setFrameSize(NSSize(width: max(0, x - spacing), height: height))
+        contentView.scroll(to: .zero)
         invalidateIntrinsicContentSize()
         needsLayout = true
     }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: flow(placing: false))
-    }
-
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        invalidateIntrinsicContentSize()
+        NSSize(width: NSView.noIntrinsicMetric, height: row.frame.height)
     }
 
     override func layout() {
         super.layout()
-        _ = flow(placing: true)
+        leadingFade.frame = NSRect(x: 0, y: 0, width: Self.fadeWidth, height: bounds.height)
+        trailingFade.frame = leadingFade.frame.offsetBy(dx: bounds.width - Self.fadeWidth, dy: 0)
+        updateFades()
     }
 
-    /// Wraps the pills across as many rows as the width needs, and returns the
-    /// height that took. The same pass measures and places, so the intrinsic
-    /// height can never disagree with what is drawn.
-    @discardableResult
-    private func flow(placing: Bool) -> CGFloat {
-        guard !pills.isEmpty else { return 0 }
-        let maximumWidth = max(bounds.width, 1)
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var rowHeight: CGFloat = 0
+    @objc private func updateFades() {
+        let visible = contentView.bounds
+        leadingFade.isHidden = visible.minX < 1
+        trailingFade.isHidden = visible.maxX > row.frame.width - 1
+    }
 
-        for pill in pills {
-            let size = pill.intrinsicContentSize
-            if x > 0, x + size.width > maximumWidth {
-                x = 0
-                y += rowHeight + rowSpacing
-                rowHeight = 0
-            }
-            if placing {
-                pill.frame = NSRect(x: x, y: y, width: size.width, height: size.height)
-            }
-            x += size.width + pillSpacing
-            rowHeight = max(rowHeight, size.height)
+    /// Scrolls sideways for a plain mouse wheel too, which only ever reports
+    /// vertical movement.
+    override func scrollWheel(with event: NSEvent) {
+        guard abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) else {
+            super.scrollWheel(with: event)
+            return
         }
-        return y + rowHeight
+        // Without precise deltas the wheel reports lines rather than points.
+        let pointsPerLine: CGFloat = 16
+        let step = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : pointsPerLine)
+        var target = contentView.bounds
+        target.origin.x -= step
+        contentView.scroll(to: contentView.constrainBoundsRect(target).origin)
+        reflectScrolledClipView(contentView)
     }
 }
 
-// MARK: - Group heading
-
-/// The heading above one file group: a coloured rule, the category's name, its
-/// Latin tag, a leader rule, and the count.
-///
-/// The vertical rule repeats the wine bar beside the FoldPeek wordmark, one
-/// level down and in the group's own hue — the same device saying the same
-/// thing about a smaller piece of the page.
-final class IndexGroupHeaderView: NSTableCellView {
-    private let rule = NSView()
-    private let titleLabel = NSTextField(labelWithString: "")
-    private let tagLabel = NSTextField(labelWithString: "")
-    private let countLabel = NSTextField(labelWithString: "")
-    private var accent: NSColor = PaperTheme.inkSoft
-
+private final class FlippedView: NSView {
     override var isFlipped: Bool { true }
+}
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        assembleHeader()
+/// Opaque at the edge of a strip, clear towards its middle. Clicks pass through.
+private final class EdgeFadeView: NSView {
+    private let color: NSColor
+    private let isLeading: Bool
+
+    init(color: NSColor, isLeading: Bool) {
+        self.color = color
+        self.isLeading = isLeading
+        super.init(frame: .zero)
     }
 
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        assembleHeader()
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is unused") }
 
-    func update(category: FileCategory, count: Int) {
-        accent = category.color
-        rule.layer?.backgroundColor = accent.cgColor
-        titleLabel.stringValue = category.title
-        titleLabel.textColor = accent
-        tagLabel.stringValue = category.tag
-        tagLabel.textColor = accent.withAlphaComponent(0.5)
-        countLabel.stringValue = "\(count)"
-        needsDisplay = true
-    }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// The leader between the tag and the count, drawn rather than laid out so
-    /// it always fills exactly the gap that is left.
     override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        let start = tagLabel.frame.maxX + 8
-        let end = countLabel.frame.minX - 8
-        guard end > start else { return }
-        accent.withAlphaComponent(0.18).setFill()
-        NSRect(x: start, y: bounds.midY - 0.5, width: end - start, height: 1).fill()
-    }
-
-    private func assembleHeader() {
-        rule.translatesAutoresizingMaskIntoConstraints = false
-        rule.wantsLayer = true
-        rule.layer?.cornerRadius = 1.5
-
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.font = PaperTheme.serif(11.5, weight: .medium)
-
-        tagLabel.translatesAutoresizingMaskIntoConstraints = false
-        tagLabel.font = PaperTheme.mono(8, weight: .medium)
-
-        countLabel.translatesAutoresizingMaskIntoConstraints = false
-        countLabel.font = PaperTheme.mono(9)
-        countLabel.textColor = PaperTheme.inkFaint
-        countLabel.alignment = .right
-        countLabel.setContentHuggingPriority(.required, for: .horizontal)
-
-        for subview in [rule, titleLabel, tagLabel, countLabel] {
-            addSubview(subview)
-        }
-
-        NSLayoutConstraint.activate([
-            rule.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            rule.centerYAnchor.constraint(equalTo: centerYAnchor),
-            rule.widthAnchor.constraint(equalToConstant: 3),
-            rule.heightAnchor.constraint(equalToConstant: 13),
-
-            titleLabel.leadingAnchor.constraint(equalTo: rule.trailingAnchor, constant: 9),
-            titleLabel.firstBaselineAnchor.constraint(equalTo: tagLabel.firstBaselineAnchor),
-            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 0.5),
-
-            tagLabel.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 7),
-
-            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            countLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: tagLabel.trailingAnchor, constant: 10)
-        ])
+        NSGradient(starting: color, ending: color.withAlphaComponent(0))?
+            .draw(in: bounds, angle: isLeading ? 0 : 180)
     }
 }
 

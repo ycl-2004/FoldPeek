@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import ImageIO
 
 /// Recovers the preview image a document container already carries.
 ///
@@ -27,15 +26,6 @@ enum ContainerPreviewReader {
         "docProps/thumbnail.png"
     ]
 
-    /// The containers worth opening. Anything else is not a ZIP document.
-    private static let extensions: Set<String> = [
-        "pages", "key", "numbers", "pptx", "docx", "xlsx", "ppsx", "odp", "ods", "odt"
-    ]
-
-    static func handles(pathExtension: String) -> Bool {
-        extensions.contains(pathExtension.lowercased())
-    }
-
     static func embeddedPreview(at url: URL) -> NSImage? {
         guard let archive = ZipArchive(url: url) else { return nil }
         for name in candidates {
@@ -50,24 +40,12 @@ enum ContainerPreviewReader {
     /// The recovered bytes are an image and nothing else, so they go through
     /// the same capped ImageIO path as any other picture.
     private static func decode(_ data: Data) -> NSImage? {
-        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else {
-            return nil
-        }
-        let options = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: FilePreviewLoader.maximumImagePixelSize,
-            kCGImageSourceShouldCache: false
-        ] as CFDictionary
-
-        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
-            return nil
-        }
-        return NSImage(
-            cgImage: cgImage,
-            size: NSSize(width: cgImage.width, height: cgImage.height)
-        )
+        guard let source = PictureDecoder.source(data: data),
+              let picture = PictureDecoder.decode(
+                source,
+                maximumPixelSize: FilePreviewLoader.maximumImagePixelSize
+              )
+        else { return nil }
+        return NSImage(cgImage: picture, size: NSSize(width: picture.width, height: picture.height))
     }
-
 }

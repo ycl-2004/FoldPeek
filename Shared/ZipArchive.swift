@@ -1,5 +1,6 @@
 import Compression
 import Foundation
+import zlib
 
 /// A bounded, read-only reader for the ZIP containers that document formats are
 /// built on.
@@ -9,6 +10,9 @@ import Foundation
 /// no path stored inside the archive is ever acted on, and every dimension the
 /// file controls — directory size, entry count, entry size — is capped before
 /// any allocation follows from it.
+///
+/// Entry names are matched without regard to case, as the names of the parts of
+/// a document package are.
 final class ZipArchive {
     /// Caps the entry table built from one archive.
     static let maximumEntryCount = 8_192
@@ -23,70 +27,103 @@ final class ZipArchive {
         let compressionMethod: UInt16
         let compressedSize: Int
         let uncompressedSize: Int
-        let localHeaderOffset: UInt64
+        let localHeaderOffset: Int
+        /// The CRC-32 of the inflated bytes.
+        let checksum: UInt32
     }
 
-    private let handle: FileHandle
-    private var entries: [String: Entry]
-    /// Entry names in the order the directory lists them.
-    let names: [String]
+    /// Names are lowercased here.
+    private struct EntryTable {
+        var entries: [String: Entry] = [:]
+        /// Entries listed as larger than `maximumEntryBytes`, which are never read.
+        var oversized: Set<String> = []
+        /// What all records together inflate to, those of one name included.
+        /// Nil when the directory leaves a size out or ends early.
+        var inflatedByteCount: Int? = 0
+    }
+
+    /// Up to `count` bytes of the archive from `offset` on.
+    private typealias Reader = (_ offset: Int, _ count: Int) throws -> Data
+
+    private let read: Reader
+    private let table: EntryTable
+    /// How many bytes the entries inflate to beyond the size of the file, which
+    /// is negative when they take less. Nil when the directory does not account
+    /// for every one of them.
+    let expansion: Int?
 
     // MARK: - Opening
 
-    init?(url: URL) {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-        guard let directory = try? Self.centralDirectory(in: handle) else {
-            try? handle.close()
-            return nil
-        }
-        let table = Self.entryTable(in: directory)
-        guard !table.names.isEmpty else {
-            try? handle.close()
-            return nil
-        }
-        self.handle = handle
-        entries = table.entries
-        names = table.names
+    /// Reads the parts it needs from the file as they are asked for.
+    convenience init?(url: URL) {
+        guard let file = LocalFile(url: url) else { return nil }
+        self.init(byteCount: Int(file.byteSize)) { try file.read(from: Int64($0), upToCount: $1) }
     }
 
-    deinit {
-        try? handle.close()
+    /// An archive already in memory.
+    convenience init?(data: Data) {
+        self.init(byteCount: data.count) { Data(data.dropFirst($0).prefix($1)) }
+    }
+
+    private init?(byteCount: Int, read: @escaping Reader) {
+        guard let directory = try? Self.centralDirectory(ofArchiveOf: byteCount, read: read) else { return nil }
+        let table = Self.entryTable(in: directory)
+        guard !table.entries.isEmpty else { return nil }
+        self.read = read
+        self.table = table
+        expansion = table.inflatedByteCount.map { $0 - byteCount }
     }
 
     // MARK: - Reading
 
-    func contains(_ name: String) -> Bool {
-        entries[name] != nil
+    /// True when the archive lists the entry but it is past `maximumEntryBytes`,
+    /// so a caller can say "too large" rather than "missing".
+    func isOversized(_ name: String) -> Bool {
+        table.oversized.contains(name.lowercased())
     }
 
-    /// The entry's bytes, inflated when the archive stored it deflated.
+    /// How many bytes `data(for:)` would return, going by the directory. Nil for
+    /// an entry it would not read.
+    func listedSize(of name: String) -> Int? {
+        table.entries[name.lowercased()]?.uncompressedSize
+    }
+
+    /// The entry's bytes, inflated when the archive stored it deflated. Nil when
+    /// they are not the ones the archive was made from: a damaged entry must not
+    /// pass for a different document.
     func data(for name: String) -> Data? {
-        guard let entry = entries[name] else { return nil }
+        guard let entry = table.entries[name.lowercased()] else { return nil }
 
         // The local header repeats the name and extra lengths, and only it
         // gives the true offset of the data.
-        guard (try? handle.seek(toOffset: entry.localHeaderOffset)) != nil,
-              let header = try? handle.read(upToCount: 30),
+        guard let header = try? read(entry.localHeaderOffset, 30),
               header.count == 30,
               Self.readUInt32(header, at: 0) == 0x0403_4B50
         else { return nil }
 
         let nameLength = Int(Self.readUInt16(header, at: 26))
         let extraLength = Int(Self.readUInt16(header, at: 28))
-        let dataOffset = entry.localHeaderOffset + 30 + UInt64(nameLength) + UInt64(extraLength)
+        let dataOffset = entry.localHeaderOffset + 30 + nameLength + extraLength
 
-        guard (try? handle.seek(toOffset: dataOffset)) != nil,
-              let payload = try? handle.read(upToCount: entry.compressedSize),
+        guard let payload = try? read(dataOffset, entry.compressedSize),
               payload.count == entry.compressedSize
         else { return nil }
 
+        let contents: Data?
         switch entry.compressionMethod {
-        case 0:
-            return payload
-        case 8:
-            return Self.inflate(payload, to: entry.uncompressedSize)
-        default:
-            return nil
+        case 0: contents = payload
+        case 8: contents = Self.inflate(payload, to: entry.uncompressedSize)
+        default: contents = nil
+        }
+        guard let contents, contents.count == entry.uncompressedSize,
+              Self.checksum(contents) == entry.checksum
+        else { return nil }
+        return contents
+    }
+
+    private static func checksum(_ data: Data) -> UInt32 {
+        data.withUnsafeBytes { buffer in
+            UInt32(crc32(0, buffer.bindMemory(to: UInt8.self).baseAddress, uInt(buffer.count)))
         }
     }
 
@@ -116,15 +153,12 @@ final class ZipArchive {
 
     // MARK: - Archive structure
 
-    private static func centralDirectory(in handle: FileHandle) throws -> Data {
-        let fileSize = try handle.seekToEnd()
-        guard fileSize > 22 else { throw ReadError.malformed }
+    private static func centralDirectory(ofArchiveOf byteCount: Int, read: Reader) throws -> Data {
+        guard byteCount > 22 else { throw ReadError.malformed }
 
-        let trailerLength = Int(min(fileSize, UInt64(maximumTrailerBytes)))
-        try handle.seek(toOffset: fileSize - UInt64(trailerLength))
-        guard let trailer = try handle.read(upToCount: trailerLength),
-              trailer.count >= 22
-        else { throw ReadError.malformed }
+        let trailerLength = min(byteCount, maximumTrailerBytes)
+        let trailer = try read(byteCount - trailerLength, trailerLength)
+        guard trailer.count >= 22 else { throw ReadError.malformed }
 
         // The record ends the file, but a trailing comment can push it back, so
         // the signature is searched for from the end.
@@ -141,26 +175,24 @@ final class ZipArchive {
         guard let recordStart else { throw ReadError.malformed }
 
         let directorySize = Int(readUInt32(trailer, at: recordStart + 12))
-        let directoryOffset = UInt64(readUInt32(trailer, at: recordStart + 16))
+        let directoryOffset = Int(readUInt32(trailer, at: recordStart + 16))
         guard directorySize > 0,
               directorySize <= maximumDirectoryBytes,
-              directoryOffset < fileSize
+              directoryOffset < byteCount
         else { throw ReadError.unsupported }
 
-        try handle.seek(toOffset: directoryOffset)
-        guard let directory = try handle.read(upToCount: directorySize),
-              directory.count == directorySize
-        else { throw ReadError.malformed }
+        let directory = try read(directoryOffset, directorySize)
+        guard directory.count == directorySize else { throw ReadError.malformed }
         return directory
     }
 
     /// Walks the central directory once and records every entry it can bound.
-    private static func entryTable(in directory: Data) -> (entries: [String: Entry], names: [String]) {
-        var entries: [String: Entry] = [:]
-        var names: [String] = []
+    private static func entryTable(in directory: Data) -> EntryTable {
+        var table = EntryTable()
         var cursor = 0
 
-        while cursor + 46 <= directory.count, names.count < maximumEntryCount {
+        while cursor + 46 <= directory.count,
+              table.entries.count + table.oversized.count < maximumEntryCount {
             guard readUInt32(directory, at: cursor) == 0x0201_4B50 else { break }
 
             let nameLength = Int(readUInt16(directory, at: cursor + 28))
@@ -175,24 +207,30 @@ final class ZipArchive {
                 (directory.startIndex + nameStart)..<(directory.startIndex + nameStart + nameLength)
             ]
 
-            // A 0xFFFFFFFF size or offset means ZIP64, which this reader does
-            // not decode; such an entry is skipped rather than guessed at.
-            if let name = String(data: nameData, encoding: .utf8),
-               compressed >= 0, compressed <= maximumEntryBytes,
-               uncompressed >= 0, uncompressed <= maximumEntryBytes,
-               entries[name] == nil {
-                entries[name] = Entry(
-                    compressionMethod: readUInt16(directory, at: cursor + 10),
-                    compressedSize: compressed,
-                    uncompressedSize: uncompressed,
-                    localHeaderOffset: UInt64(readUInt32(directory, at: cursor + 42))
-                )
-                names.append(name)
+            // A 0xFFFFFFFF size means ZIP64, which this reader does not decode;
+            // such an entry is skipped rather than guessed at, and its real
+            // size stays unknown.
+            let isZIP64 = compressed == 0xFFFF_FFFF || uncompressed == 0xFFFF_FFFF
+            table.inflatedByteCount = isZIP64 ? nil : table.inflatedByteCount.map { $0 + uncompressed }
+            if !isZIP64, let name = String(data: nameData, encoding: .utf8)?.lowercased(),
+               table.entries[name] == nil, !table.oversized.contains(name) {
+                if compressed <= maximumEntryBytes, uncompressed <= maximumEntryBytes {
+                    table.entries[name] = Entry(
+                        compressionMethod: readUInt16(directory, at: cursor + 10),
+                        compressedSize: compressed,
+                        uncompressedSize: uncompressed,
+                        localHeaderOffset: Int(readUInt32(directory, at: cursor + 42)),
+                        checksum: readUInt32(directory, at: cursor + 16)
+                    )
+                } else {
+                    table.oversized.insert(name)
+                }
             }
 
             cursor = nameStart + nameLength + extraLength + commentLength
         }
-        return (entries, names)
+        if cursor != directory.count { table.inflatedByteCount = nil }
+        return table
     }
 
     // MARK: - Little-endian field reads
